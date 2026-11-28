@@ -8,7 +8,7 @@ st.set_page_config(page_title="P&ID AI", layout="wide")
 st.title("P&ID AI Line List - Version 2")
 
 api_key = st.text_input("Apni Gemini API Key Yaha Daalo", type="password")
-kaam = st.selectbox("Kya banana hai?", ["Line List", "Equipment List", "Wall MTO", "Valve List"])
+kaam = st.selectbox("Kya banana hai?", ["Line List", "Equipment List", "valve MTO", "Valve List"])
 
 if not api_key:
     st.warning("Pehle API Key daalo")
@@ -34,7 +34,7 @@ if uploaded and st.button("AI Se Banao"):
             else:
                 prompt = "Is P&ID se Line List banao. Har line ke liye: Line No, Size, Service, From, To, Material. Sirf JSON array me do."
 
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key.strip()}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={api_key.strip()}"
             payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
             r = requests.post(url, json=payload, timeout=120)
             data = r.json()
