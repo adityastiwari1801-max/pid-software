@@ -1,56 +1,88 @@
 import streamlit as st
 import pandas as pd
-import requests
-import base64
-import json
 
-st.set_page_config(page_title="P&ID AI", layout="wide")
-st.title("P&ID AI Line List - Version 2")
+st.set_page_config(page_title="ADITYA SOFTWARE", layout="wide")
+st.markdown("<h1 style='text-align:center; color:#38BDF8;'>ADITYA SOFTWARE</h1>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:white;'>PDF / IMAGE ➔ LINE LIST | PROCESS DATA SHEET ➔ TEMP / PRESSURE</p>", unsafe_allow_html=True)
 
-api_key = st.text_input("Apni Gemini API Key Yaha Daalo", type="password")
-kaam = st.selectbox("Kya banana hai?", ["Line List", "Equipment List", "valve MTO", "Valve List"])
+if "data" not in st.session_state:
+    st.session_state.data = []
+if "show_pds" not in st.session_state:
+    st.session_state.show_pds = False
 
-if not api_key:
-    st.warning("Pehle API Key daalo")
-    st.stop()
+# --- OPTION 1 : PDF / IMAGE SE LINE LIST ---
+st.markdown("### OPTION 1 : PDF / IMAGE DALO - LINE LIST BAN JAYEGI")
+uploaded = st.file_uploader("P&ID / Line List ka PDF ya Image daalo", type=["pdf","png","jpg","jpeg"])
 
-uploaded = st.file_uploader("P&ID / Datasheet Upload Karo", type=["png","jpg","jpeg","pdf"])
+if uploaded:
+    st.success(f"{uploaded.name} mil gaya! Ab neeche Process Data Sheet wala button daba ke Temp-Pressure daalo.")
+    st.image(uploaded, width=300) if uploaded.type.startswith("image") else st.info("PDF upload ho gaya")
 
-if uploaded and st.button("AI Se Banao"):
-    with st.spinner("AI padh raha hai..."):
-        try:
-            file_bytes = uploaded.read()
-            b64 = base64.b64encode(file_bytes).decode()
-            mime = "image/jpeg"
-            if uploaded.type == "image/png": mime = "image/png"
-            if uploaded.type == "application/pdf": mime = "application/pdf"
+# --- OPTION 2 : BUTTON ---
+st.markdown("---")
+col1, col2 = st.columns([1,1])
+with col1:
+    if st.button("📄 PROCESS DATA SHEET FOR TEMPERATURE / PRESSURE VALUE", use_container_width=True):
+        st.session_state.show_pds = True
+with col2:
+    if st.button("➕ DIRECT LINE LIST ADD KARO", use_container_width=True):
+        st.session_state.show_pds = False
 
-            if kaam == "Valve List":
-                prompt = "Is drawing se Valve List banao. Har valve ke liye: Valve Tag, Valve Type, Size, Rating, Qty, Material, Service. Sirf JSON array me do."
-            elif kaam == "Wall MTO":
-                prompt = "Is drawing se Wall MTO banao. Har wall ke liye: Wall Type, Thickness, Length, Height, Area, Qty. Sirf JSON array me do."
-            elif kaam == "Equipment List":
-                prompt = "Is drawing se Equipment List banao. Har equipment ke liye: Tag No, Equipment Name, Qty, Capacity. Sirf JSON array me do."
-            else:
-                prompt = "Is P&ID se Line List banao. Har line ke liye: Line No, Size, Service, From, To, Material. Sirf JSON array me do."
+# --- PROCESS DATA SHEET FORM - Button dabane ke baad hi khulega ---
+if st.session_state.show_pds:
+    st.markdown("### PROCESS DATA SHEET - TEMP / PRESSURE VALUE")
+    c1,c2,c3,c4 = st.columns(4)
+    with c1:
+        fluid = st.selectbox("Fluid / Service", ["Process Water","Steam","Hydrocarbon","Natural Gas","Chemical","Air","Other"], key="p_fluid")
+        line_size = st.selectbox("Line Size (NPS)", ['1/2"','3/4"','1"','1.5"','2"','3"','4"','6"','8"','10"','12"'], key="p_size")
+    with c2:
+        d_press = st.text_input("Design Pressure", placeholder="10 bar", key="p_dp")
+        o_press = st.text_input("Operating Pressure", placeholder="7 bar", key="p_op")
+    with c3:
+        d_temp = st.text_input("Design Temperature", placeholder="200 °C", key="p_dt")
+        o_temp = st.text_input("Operating Temperature", placeholder="150 °C", key="p_ot")
+    with c4:
+        mat_class = st.selectbox("Piping Material Class", ["CS - Carbon Steel","SS304","SS316","CS + Lining"], key="p_mat")
+        schedule = st.selectbox("Pipe Schedule", ["Sch 40","Sch 80","Sch 160","STD","XS"], key="p_sch")
 
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key={api_key.strip()}"
-            payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
-            r = requests.post(url, json=payload, timeout=300)
-            data = r.json()
+    c5,c6,c7,c8 = st.columns(4)
+    with c5:
+        from_eq = st.text_input("From Equipment", placeholder="P-101A", key="p_from")
+    with c6:
+        to_eq = st.text_input("To Equipment", placeholder="V-102", key="p_to")
+    with c7:
+        corr = st.text_input("Corrosion Allowance", placeholder="3 mm", key="p_corr")
+        hydro = st.text_input("Hydrotest Pressure", placeholder="15 bar", key="p_hydro")
+    with c8:
+        insul = st.selectbox("Insulation Type", ["Hot Insulation","Cold Insulation","No Insulation"], key="p_ins")
+        thick = st.text_input("Thickness", placeholder="50 mm", key="p_thick")
+        tracing = st.selectbox("Heat Tracing", ["No","Electric","Steam"], key="p_trace")
+        nde = st.selectbox("NDE Requirements", ["Visual Only","RT 10%","RT 100%","UT + MT"], key="p_nde")
 
-            if "error" in data:
-                st.error(f"Google ka Error: {data['error']['message']}")
-                st.write(data)
-                st.stop()
+    line_no = st.text_input("Line Number", placeholder='e.g. 2"-P-101-1502', key="p_line")
+    remarks = st.text_input("Remarks", key="p_rem")
 
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-            start = text.find("[")
-            end = text.rfind("]") + 1
-            rows = json.loads(text[start:end])
-            df = pd.DataFrame(rows)
-            st.success("Ho gaya!")
-            st.dataframe(df, use_container_width=True)
-            st.download_button("Excel Download Karo", df.to_csv(index=False).encode(), "line_list.csv", "text/csv")
-        except Exception as e:
-            st.error(f"Error: {e}")
+    if st.button("✅ PROCESS DATA SE LINE LIST ME ADD KARO"):
+        if not line_no:
+            st.warning("Line Number daal bro!")
+        else:
+            row = {
+                "Line Number": line_no, "Fluid / Service": fluid, "Line Size (NPS)": line_size,
+                "Piping Material Class / Specification": mat_class,
+                "From–To Equipment": f"{from_eq} -> {to_eq}",
+                "Design Pressure": d_press, "Design Temperature": d_temp,
+                "Operating Pressure": o_press, "Operating Temperature": o_temp,
+                "Corrosion Allowance": corr,
+                "Insulation Type and Thickness": f"{insul} - {thick}",
+                "Heat Tracing": tracing, "Hydrotest Pressure": hydro,
+                "NDE Requirements": nde, "Pipe Schedule": schedule, "Remarks": remarks
+            }
+            st.session_state.data.append(row)
+            st.success("Ho gaya! Process Data Sheet se Temp-Pressure ke saath add ho gaya!")
+
+# --- FINAL TABLE ---
+if st.session_state.data:
+    st.markdown("### FINAL LINE LIST - ADITYA SOFTWARE")
+    df = pd.DataFrame(st.session_state.data)
+    st.dataframe(df, use_container_width=True)
+    st.download_button("📥 DOWNLOAD EXCEL", df.to_csv(index=False).encode(), "Aditya_Software_Line_List.csv")
