@@ -1,88 +1,75 @@
 import streamlit as st
 import pandas as pd
+import google.generativeai as genai
+import json
+from PIL import Image
+import io
 
 st.set_page_config(page_title="ADITYA SOFTWARE", layout="wide")
 st.markdown("<h1 style='text-align:center; color:#38BDF8;'>ADITYA SOFTWARE</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:white;'>PDF / IMAGE ➔ LINE LIST | PROCESS DATA SHEET ➔ TEMP / PRESSURE</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center;'>P&ID + PROCESS DATA SHEET ➔ AUTO LINE LIST</p>", unsafe_allow_html=True)
 
-if "data" not in st.session_state:
-    st.session_state.data = []
-if "show_pds" not in st.session_state:
-    st.session_state.show_pds = False
+# API Key - Streamlit Secrets me daal
+api_key = st.secrets.get("GEMINI_API_KEY", "")
+if api_key:
+    genai.configure(api_key=api_key)
 
-# --- OPTION 1 : PDF / IMAGE SE LINE LIST ---
-st.markdown("### OPTION 1 : PDF / IMAGE DALO - LINE LIST BAN JAYEGI")
-uploaded = st.file_uploader("P&ID / Line List ka PDF ya Image daalo", type=["pdf","png","jpg","jpeg"])
+# --- 2 UPLOAD ---
+c1, c2 = st.columns(2)
+with c1:
+    st.markdown("### 1. P&ID Upload Karo")
+    pid_file = st.file_uploader("P&ID Image / PDF", type=["pdf","png","jpg","jpeg"], key="pid")
+with c2:
+    st.markdown("### 2. PROCESS DATA SHEET Upload Karo")
+    pds_file = st.file_uploader("Process Data Sheet PDF / Image", type=["pdf","png","jpg","jpeg"], key="pds")
 
-if uploaded:
-    st.success(f"{uploaded.name} mil gaya! Ab neeche Process Data Sheet wala button daba ke Temp-Pressure daalo.")
-    st.image(uploaded, width=300) if uploaded.type.startswith("image") else st.info("PDF upload ho gaya")
-
-# --- OPTION 2 : BUTTON ---
 st.markdown("---")
-col1, col2 = st.columns([1,1])
-with col1:
-    if st.button("📄 PROCESS DATA SHEET FOR TEMPERATURE / PRESSURE VALUE", use_container_width=True):
-        st.session_state.show_pds = True
-with col2:
-    if st.button("➕ DIRECT LINE LIST ADD KARO", use_container_width=True):
-        st.session_state.show_pds = False
 
-# --- PROCESS DATA SHEET FORM - Button dabane ke baad hi khulega ---
-if st.session_state.show_pds:
-    st.markdown("### PROCESS DATA SHEET - TEMP / PRESSURE VALUE")
-    c1,c2,c3,c4 = st.columns(4)
-    with c1:
-        fluid = st.selectbox("Fluid / Service", ["Process Water","Steam","Hydrocarbon","Natural Gas","Chemical","Air","Other"], key="p_fluid")
-        line_size = st.selectbox("Line Size (NPS)", ['1/2"','3/4"','1"','1.5"','2"','3"','4"','6"','8"','10"','12"'], key="p_size")
-    with c2:
-        d_press = st.text_input("Design Pressure", placeholder="10 bar", key="p_dp")
-        o_press = st.text_input("Operating Pressure", placeholder="7 bar", key="p_op")
-    with c3:
-        d_temp = st.text_input("Design Temperature", placeholder="200 °C", key="p_dt")
-        o_temp = st.text_input("Operating Temperature", placeholder="150 °C", key="p_ot")
-    with c4:
-        mat_class = st.selectbox("Piping Material Class", ["CS - Carbon Steel","SS304","SS316","CS + Lining"], key="p_mat")
-        schedule = st.selectbox("Pipe Schedule", ["Sch 40","Sch 80","Sch 160","STD","XS"], key="p_sch")
+if st.button("🚀 AUTO LINE LIST BANAO - AI SE", use_container_width=True):
+    if not pid_file or not pds_file:
+        st.warning("Bro dono file daal - P&ID bhi aur Process Data Sheet bhi, tabhi Temp-Pressure aayega.")
+    elif not api_key:
+        st.error("GEMINI_API_KEY Secrets me nahi hai.")
+    else:
+        with st.spinner("AI P&ID + Process Data Sheet padh raha hai... Temp, Pressure sab nikal raha hai..."):
+            try:
+                model = genai.GenerativeModel("gemini-1.5-flash")
+                
+                # Dono file ko image me convert
+                pid_img = Image.open(pid_file)
+                pds_img = Image.open(pds_file) if pds_file.type.startswith("image") else Image.open(pid_file)
+                
+                # Agar PDS PDF hai to usko text ki tarah bhi bhej denge
+                prompt = """
+                You are a Piping Engineer. Read P&ID image (first) and Process Data Sheet (second).
+                For EACH line in P&ID, find its Design Pressure, Design Temperature, Operating Pressure, Operating Temperature from Process Data Sheet.
+                DO NOT leave Temp/Pressure blank. If Process Data Sheet has value, use it. If not, use standard engineering estimate based on fluid/service.
+                Return ONLY JSON array, no extra text.
+                Each object must have EXACTLY these 16 keys:
+                "Line Number", "Fluid / Service", "Line Size (NPS)", "Piping Material Class / Specification", "From–To Equipment", "Design Pressure", "Design Temperature", "Operating Pressure", "Operating Temperature", "Corrosion Allowance", "Insulation Type and Thickness", "Heat Tracing", "Hydrotest Pressure", "NDE Requirements", "Pipe Schedule", "Remarks"
+                Example: [{"Line Number": "2-P-101", "Fluid / Service": "Process Water", ...}]
+                """
+                # PDS PDF ke liye
+                if pds_file.type == "application/pdf":
+                    pds_bytes = pds_file.getvalue()
+                    resp = model.generate_content([prompt, pid_img, {"mime_type":"application/pdf", "data": pds_bytes}])
+                else:
+                    resp = model.generate_content([prompt, pid_img, pds_img])
+                
+                text = resp.text.replace("```json","").replace("```","").strip()
+                data = json.loads(text)
+                st.session_state["auto_data"] = data
+                st.success(f"Ho gaya bro! {len(data)} lines automatically ban gayi - Process Data Sheet se Temp-Pressure ke saath!")
+            except Exception as e:
+                st.error(f"Error: {e}")
+                st.info("Image thoda saaf daal, aur Process Data Sheet me Temp-Pressure saaf dikhna chahiye.")
 
-    c5,c6,c7,c8 = st.columns(4)
-    with c5:
-        from_eq = st.text_input("From Equipment", placeholder="P-101A", key="p_from")
-    with c6:
-        to_eq = st.text_input("To Equipment", placeholder="V-102", key="p_to")
-    with c7:
-        corr = st.text_input("Corrosion Allowance", placeholder="3 mm", key="p_corr")
-        hydro = st.text_input("Hydrotest Pressure", placeholder="15 bar", key="p_hydro")
-    with c8:
-        insul = st.selectbox("Insulation Type", ["Hot Insulation","Cold Insulation","No Insulation"], key="p_ins")
-        thick = st.text_input("Thickness", placeholder="50 mm", key="p_thick")
-        tracing = st.selectbox("Heat Tracing", ["No","Electric","Steam"], key="p_trace")
-        nde = st.selectbox("NDE Requirements", ["Visual Only","RT 10%","RT 100%","UT + MT"], key="p_nde")
-
-    line_no = st.text_input("Line Number", placeholder='e.g. 2"-P-101-1502', key="p_line")
-    remarks = st.text_input("Remarks", key="p_rem")
-
-    if st.button("✅ PROCESS DATA SE LINE LIST ME ADD KARO"):
-        if not line_no:
-            st.warning("Line Number daal bro!")
-        else:
-            row = {
-                "Line Number": line_no, "Fluid / Service": fluid, "Line Size (NPS)": line_size,
-                "Piping Material Class / Specification": mat_class,
-                "From–To Equipment": f"{from_eq} -> {to_eq}",
-                "Design Pressure": d_press, "Design Temperature": d_temp,
-                "Operating Pressure": o_press, "Operating Temperature": o_temp,
-                "Corrosion Allowance": corr,
-                "Insulation Type and Thickness": f"{insul} - {thick}",
-                "Heat Tracing": tracing, "Hydrotest Pressure": hydro,
-                "NDE Requirements": nde, "Pipe Schedule": schedule, "Remarks": remarks
-            }
-            st.session_state.data.append(row)
-            st.success("Ho gaya! Process Data Sheet se Temp-Pressure ke saath add ho gaya!")
-
-# --- FINAL TABLE ---
-if st.session_state.data:
-    st.markdown("### FINAL LINE LIST - ADITYA SOFTWARE")
-    df = pd.DataFrame(st.session_state.data)
+# --- AUTO TABLE ---
+if "auto_data" in st.session_state and st.session_state["auto_data"]:
+    df = pd.DataFrame(st.session_state["auto_data"])
+    st.markdown("### FINAL LINE LIST - AUTO GENERATED - ADITYA SOFTWARE")
     st.dataframe(df, use_container_width=True)
-    st.download_button("📥 DOWNLOAD EXCEL", df.to_csv(index=False).encode(), "Aditya_Software_Line_List.csv")
+    st.download_button("📥 DOWNLOAD EXCEL", df.to_csv(index=False).encode(), "Aditya_Software_Auto_Line_List.csv")
+    if st.button("Clear All"):
+        st.session_state["auto_data"] = []
+        st.rerun()
