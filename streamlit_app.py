@@ -36,7 +36,7 @@ if uploaded and st.button("AI Se Banao"):
 
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={api_key.strip()}"
             payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
-            r = requests.post(url, json=payload, timeout=120)
+            r = requests.post(url, json=payload, timeout=300)
             data = r.json()
 
             if "error" in data:
