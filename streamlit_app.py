@@ -21,7 +21,7 @@ if st.button("Generate"):
                 b64 = base64.b64encode(f.getvalue()).decode()
                 parts.append({"inline_data": {"mime_type": f.type, "data": b64}})
             
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
             r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
             
             if r.status_code == 200:
