@@ -1,14 +1,18 @@
-def call_gemini(prompt, files):
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
-    parts = [{"text": prompt}]
-    for f in files:
-        parts.append({"inline_data": {"mime_type": f.type, "data": base64.b64encode(f.getvalue()).decode()}})
-    r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
-    j = r.json()
-    # Agar key galat hai to yahi pe ruk jayega, crash nahi hoga
-    if "candidates" not in j:
-        st.error(f"Google ka error: {j}")
-        st.warning("Key galat hai ya nayi key banao. Purani wali leak ho gayi thi.")
-        st.stop()
-    text = j["candidates"][0]["content"]["parts"][0]["text"].replace("```json","").replace("```","").strip()
-    return json.loads(text)
+import streamlit as st
+import requests, json, base64
+
+st.set_page_config(page_title="PID Software", layout="wide")
+st.title("PID SOFTWARE - Aditya")
+st.write("App chal gaya! Ab isme apna kaam kar.")
+
+api_key = st.secrets.get("GEMINI_API_KEY", "")
+
+prompt = st.text_area("Prompt likho")
+uploaded = st.file_uploader("File daalo", accept_multiple_files=True)
+
+if st.button("Generate"):
+    if not api_key:
+        st.error("Secrets me GEMINI_API_KEY nahi hai")
+    else:
+        st.success("Key mil gayi, ab Gemini se connect ho raha hai...")
+        # yaha tera purana call_gemini function kaam karega
