@@ -34,7 +34,9 @@ if uploaded and st.button("AI Se Banao"):
             else:
                 prompt = "Is P&ID se Line List banao. Har line ke liye: Line No, Size, Service, From, To, Material. Sirf JSON array me do."
 
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={api_key.strip()}"
+            models_try = ["gemini-2.0-flash", "gemini-3-flash", "gemini-2.0-flash-lite"]
+for model_name in models_try:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key.strip()}"
             payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
             r = requests.post(url, json=payload, timeout=300)
             data = r.json()
