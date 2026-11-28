@@ -1,53 +1,78 @@
 import streamlit as st
-import requests, base64
+import requests, base64, io
+from PIL import Image
 
 st.set_page_config(page_title="PID Software", layout="wide")
 st.title("PID SOFTWARE - Aditya")
 
+# Bigger UI
+st.markdown("""
+<style>
+html, body, [class*="css"] { font-size: 20px !important; }
+h1 { font-size: 48px !important; }
+.stButton > button { font-size: 22px !important; height: 60px !important; }
+</style>
+""", unsafe_allow_html=True)
+
 api_key = st.secrets.get("GEMINI_API_KEY", "")
 
-st.write("### STEP 1: P&ID Photo / PDF daalo")
-pid_file = st.file_uploader("P&ID daalo", type=["jpg","png","jpeg","pdf"], key="pid")
+st.write("### STEP 1: Upload P&ID")
+pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
 
-st.write("### STEP 2: Process Data Sheet hai to daalo (Optional hai)")
-datasheet_file = st.file_uploader("Process Data Sheet daalo - hai to hi daalo", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
+st.write("### STEP 2: Upload Process Data Sheet (Optional)")
+datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
 
 if datasheet_file:
-    st.success("✅ Data Sheet mil gayi - Pressure / Temp isi se lunga")
+    st.success("Process Data Sheet Uploaded - Pressure and Temperature will be taken from Data Sheet")
 else:
-    st.info("ℹ️ Data Sheet nahi di hai - to bas Line List dunga, Pressure me '-' likhunga")
+    st.info("No Data Sheet Uploaded - Line List will be generated, Pressure and Temperature will show as -")
+
+def compress_image(file):
+    try:
+        img = Image.open(file)
+        img.thumbnail((3000, 3000))
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=95)
+        return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
+    except:
+        file.seek(0)
+        return base64.b64encode(file.read()).decode(), file.type or "application/pdf"
 
 if st.button("Generate"):
     if not pid_file:
-        st.warning("Pehle P&ID daalo bro!")
+        st.warning("Please upload P&ID first")
     else:
-        with st.spinner("Bana raha hu..."):
+        with st.spinner("Generating... Please wait - Do not refresh"):
             if datasheet_file:
-                prompt = """Pehli file P&ID hai, dusri file Process Data Sheet hai.
-                P&ID se saari Line List nikalo - 15 column me: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
-                Design / Operating Pressure aur Temperature SIRF Process Data Sheet se lo, apne man se mat likho.
+                prompt = """First file is P&ID, second file is Process Data Sheet.
+                Extract complete Line List from P&ID in 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
+                Take Design / Operating Pressure and Temperature ONLY from Process Data Sheet. Do not assume values.
                 """
             else:
-                prompt = """Is P&ID se poori Line List nikalo - 15 column me: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
-                IMPORTANT: Process Data Sheet nahi di gayi hai, isliye Design / Operating Pressure aur Temperature me '-' likho, apne man se number mat banao.
+                prompt = """Extract complete Line List from this P&ID in 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
+                IMPORTANT: No Process Data Sheet is provided, so write '-' in Design / Operating Pressure and Temperature. Do not assume any values.
                 """
-
             parts = [{"text": prompt}]
             for f in [pid_file, datasheet_file]:
                 if f:
-                    # PDF ke liye bhi image jaisa bhej rahe hai, Gemini padh lega
-                    b64 = base64.b64encode(f.getvalue()).decode()
-                    mime = f.type if f.type else "application/pdf"
+                    b64, mime = compress_image(f)
                     parts.append({"inline_data": {"mime_type": mime, "data": b64}})
 
             done = False
             for model in ["gemini-2.5-flash", "gemini-3.8-flash"]:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-                r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
-                if r.status_code == 200:
-                    st.success(f"Ho gaya! Model: {model}")
-                    st.write(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-                    done = True
-                    break
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                    r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=90)
+                    if r.status_code == 200:
+                        st.success(f"Completed! Model: {model}")
+                        st.write(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                        done = True
+                        break
+                    else:
+                        st.warning(f"{model} busy, trying next...")
+                except requests.exceptions.Timeout:
+                    st.warning(f"{model} timed out, trying next...")
+                except Exception as e:
+                    st.warning(f"Error with {model}: {e}")
             if not done:
-                st.error("Gemini busy hai, 2 min baad phir Generate daba de")
+                st.error("Timeout - Photo is too large or Gemini is busy. Please upload a smaller / clearer photo and try again after 2 minutes.")
