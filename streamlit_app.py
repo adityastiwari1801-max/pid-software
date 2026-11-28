@@ -26,7 +26,7 @@ if uploaded and st.button("AI Se Line List Banao"):
 
             prompt = "Is P&ID / Datasheet se line list banao. Har line ke liye: Line No, Size, Service, From, To, Material, Insulation, Pressure, Temperature nikalo. Sirf JSON array me jawab do, jaise: [{\"Line No\":\"...\",\"Size\":\"...\",\"Service\":\"...\",\"From\":\"...\",\"To\":\"...\",\"Material\":\"...\",\"Insulation\":\"...\",\"Pressure\":\"...\",\"Temperature\":\"...\"}]"
 
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
             payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
             r = requests.post(url, json=payload, timeout=120)
             data = r.json()
