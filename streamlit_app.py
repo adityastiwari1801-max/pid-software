@@ -10,9 +10,20 @@ st.write("### Enter API Key")
 user_key = st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key = user_key or st.secrets.get("GEMINI_API_KEY", "")
 if api_key:
-    st.success("Key Ready - Ab Generate dabao")
+    st.success("Key Ready")
 else:
-    st.warning("Key dalo, bina key ke Generate nahi hoga")
+    st.warning("Key dalo")
+
+# Ye button dabake dekh teri Key ko kaunsa model mil raha hai
+if api_key and st.button("Check - Meri Key ko kaunsa Model milega?"):
+    try:
+        r = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}&pageSize=100", timeout=30)
+        names = [m["name"].replace("models/","") for m in r.json().get("models",[])]
+        flash = [n for n in names if "flash" in n.lower()]
+        st.write("Teri Key ko ye Flash Model mil rahe hai:")
+        st.write(flash)
+    except Exception as e:
+        st.error(f"Check fail: {e}")
 
 st.write("### STEP 1: Upload P&ID")
 pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
@@ -56,7 +67,8 @@ if st.button("Generate"):
                 if f:
                     b64, mime = compress_image(f)
                     parts.append({"inline_data": {"mime_type": mime, "data": b64}})
-            models = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash-001"]
+            # NAYI KEY KE LIYE SAHI MODEL - 2.5 / 2.0 mat dalna
+            models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
             done = False
             for model in models:
                 try:
@@ -72,7 +84,7 @@ if st.button("Generate"):
                 except:
                     st.warning(f"{model} timed out, trying next...")
             if not done:
-                st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao. Ya dusri Key upar daal do.")
+                st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao.")
 
 if st.session_state.result_text:
     st.write("### RESULT - LINE LIST")
