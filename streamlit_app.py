@@ -14,84 +14,60 @@ if api_key:
 else:
     st.warning("Key dalo")
 
-# Ye button dabake dekh teri Key ko kaunsa model mil raha hai
-if api_key and st.button("Check - Meri Key ko kaunsa Model milega?"):
-    try:
-        r = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}&pageSize=100", timeout=30)
-        names = [m["name"].replace("models/","") for m in r.json().get("models",[])]
-        flash = [n for n in names if "flash" in n.lower()]
-        st.write("Teri Key ko ye Flash Model mil rahe hai:")
-        st.write(flash)
-    except Exception as e:
-        st.error(f"Check fail: {e}")
+# --- LINE LIST MEMORY ---
+if "lines" not in st.session_state:
+    st.session_state.lines = []
 
-st.write("### STEP 1: Upload P&ID")
-pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-st.write("### STEP 2: Upload Process Data Sheet (Optional)")
-datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
+# --- 1. FLOW WALA BUTTON SE START ---
+st.divider()
+st.write("## 1. FLOW DEKHO")
 
-def compress_image(file):
-    try:
-        img = Image.open(file)
-        img.thumbnail((1200, 1200))
-        buf = io.BytesIO()
-        img.convert("RGB").save(buf, format="JPEG", quality=75)
-        return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
-    except:
-        file.seek(0)
-        return base64.b64encode(file.read()).decode(), file.type or "application/pdf"
+uploaded = st.file_uploader("P&ID ki Photo Daalo", type=["png","jpg","jpeg"])
 
-def parse_table(text):
-    lines = [l.strip() for l in text.split("\n") if l.strip().startswith("|")]
-    if len(lines) < 3: return None
-    headers = [h.strip() for h in lines[0].strip("|").split("|")]
-    rows = []
-    for l in lines[2:]:
-        vals = [v.strip() for v in l.strip("|").split("|")]
-        if len(vals) == len(headers): rows.append(vals)
-    if not rows: return None
-    return pd.DataFrame(rows, columns=headers)
+if uploaded:
+    st.image(uploaded, caption="Teri P&ID", width=500)
 
-if "result_text" not in st.session_state: st.session_state.result_text = ""
-
-if st.button("Generate"):
+if st.button("FLOW DEKHO", use_container_width=True):
     if not api_key:
-        st.error("Pehle upar API Key dalo")
-    elif not pid_file:
-        st.warning("Please upload P&ID first")
+        st.error("Pehle Key dalo")
+    elif not uploaded:
+        st.warning("Pehle P&ID daalo bhai")
     else:
-        with st.spinner("Generating..."):
-            prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. If no Data Sheet, write '-' in Pressure and Temperature."
-            parts = [{"text": prompt}]
-            for f in [pid_file, datasheet_file]:
-                if f:
-                    b64, mime = compress_image(f)
-                    parts.append({"inline_data": {"mime_type": mime, "data": b64}})
-            # NAYI KEY KE LIYE SAHI MODEL - 2.5 / 2.0 mat dalna
-            models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
-            done = False
-            for model in models:
-                try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-                    r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
-                    if r.status_code == 200:
-                        st.session_state.result_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                        st.success(f"Completed! Model: {model}")
-                        done = True
-                        break
-                    else:
-                        st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
-                except:
-                    st.warning(f"{model} timed out, trying next...")
-            if not done:
-                st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao.")
+        with st.spinner("Flow nikal raha hu..."):
+            img_bytes = uploaded.getvalue()
+            b64 = base64.b64encode(img_bytes).decode()
+            prompt = "Is P&ID ko dekh ke Flow batao aur Line List banao. Format aisa do: Line No | From-To | Size | Service | Flow. Har line alag line me."
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+            payload = {"contents":[{"parts":[{"text":prompt},{"inline_data":{"mime_type":"image/jpeg","data":b64}}]}]}
+            r = requests.post(url, json=payload)
+            try:
+                text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                st.success("Flow Mil Gaya!")
+                st.write(text)
+                # Auto Line List me add karne ke liye text save karo
+                st.session_state.last_flow = text
+            except Exception as e:
+                st.error(f"Error: {r.text[:500]}")
 
-if st.session_state.result_text:
-    st.write("### RESULT - LINE LIST")
-    df = parse_table(st.session_state.result_text)
-    if df is not None:
-        st.dataframe(df, use_container_width=True)
-        st.write(f"Total Lines: {len(df)}")
-        st.download_button("📥 DOWNLOAD EXCEL", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
-    else:
-        st.write(st.session_state.result_text)
+# --- 2. LINE LIST ME ADD KARO ---
+st.divider()
+st.write("## 2. LINE LIST ME ADD KARO")
+
+with st.form("line_form"):
+    c1, c2, c3, c4 = st.columns(4)
+    line_no = c1.text_input("Line No", "100-RTL-0103")
+    from_to = c2.text_input("From - To", "CR-01 to HE-01")
+    size = c3.text_input("Size", '4"')
+    service = c4.text_input("Service", "Crude")
+    add = st.form_submit_button("LINE LIST ME ADD KARO")
+    if add:
+        st.session_state.lines.append({"Line No": line_no, "From-To": from_to, "Size": size, "Service": service})
+        st.success(f"{line_no} Add Ho Gaya!")
+
+st.subheader("Teri Line List")
+if st.session_state.lines:
+    df = pd.DataFrame(st.session_state.lines)
+    st.dataframe(df, use_container_width=True)
+    st.download_button("Excel Me Download", df.to_csv(index=False), "line_list.csv")
+else:
+    st.info("Abhi Line List Khali Hai")
