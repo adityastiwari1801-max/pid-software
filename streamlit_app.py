@@ -12,10 +12,8 @@ st.markdown("""
     h1 { color: white !important; text-align: center; font-size: 42px !important; text-shadow: 2px 2px 10px #00E5FF; }
     h3, h2 { color: #FFD700 !important; font-weight: 900 !important; }
     p, label { color: white !important; font-weight: bold !important; }
-    /* TABS - REDDISH YELLOW */
-    div[data-testid="stTabs"] button { background: linear-gradient(90deg, #FF0000, #FFC300) !important; color: white !important; font-size: 22px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 30px !important; text-transform: uppercase; }
+    div[data-testid="stTabs"] button { background: linear-gradient(90deg, #FF0000, #FFC300) !important; color: white !important; font-size: 20px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 20px !important; text-transform: uppercase; }
     div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; font-weight: 900 !important; }
-    /* MAIN BUTTONS - REDDISH YELLOW */
     .stButton > button { background: linear-gradient(90deg, #E60000, #FFD700) !important; color: black !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,0,0,0.5); }
     .stButton > button:hover { transform: scale(1.02); }
     div[data-testid="stFileUploader"] { background: #000000 !important; border-radius: 15px; padding: 15px; border: 3px dashed #00E5FF !important; }
@@ -26,7 +24,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List & Equipment List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List & Valve List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
 st.write("### 🔑 **Enter API Key**")
@@ -72,8 +70,10 @@ def parse_table(text):
 if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 if "equip_text" not in st.session_state: st.session_state.equip_text = ""
+if "valve_text" not in st.session_state: st.session_state.valve_text = ""
 
-tab_flow, tab_line, tab_equip = st.tabs(["🌊  **FLOW**", "📋  **LINE LIST**", "⚙️  **EQUIPMENT LIST**"])
+# ============ 4 TABS - SAB BOLD ============
+tab_flow, tab_line, tab_equip, tab_valve = st.tabs(["🌊  **FLOW**", "📋  **LINE LIST**", "⚙️  **EQUIPMENT LIST**", "🔧  **VALVE LIST**"])
 
 # ---------- TAB 1 - FLOW - LOCKED ----------
 with tab_flow:
@@ -209,6 +209,57 @@ with tab_equip:
             st.download_button("📥 **DOWNLOAD EQUIPMENT EXCEL**", data=df2.to_csv(index=False).encode(), file_name="Aditya_Equipment_List.csv", mime="text/csv")
         else:
             st.write(st.session_state.equip_text)
+
+# ---------- TAB 4 - VALVE LIST - NEW - SAME AS EQUIPMENT ----------
+with tab_valve:
+    st.write("### 🔧 **STEP 1: Upload P&ID**")
+    valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
+    if valve_pid_file:
+        st.success("✅ P&ID Received For Valve List!")
+    st.write("### 📄 **STEP 2: Upload Valve Data Sheet (Optional)**")
+    st.write("**For Design Pressure, Design Temperature, Valve Type, Size, Rating, MOC & All Valve Data**")
+    valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
+    if valve_ds_file:
+        st.success("✅ Valve Data Sheet Received!")
+    if st.button("🔧 **SHOW VALVE LIST**", use_container_width=True):
+        if not api_key:
+            st.error("Please Enter API Key First")
+        elif not valve_pid_file:
+            st.warning("Please Upload P&ID In The Above Box First")
+        else:
+            with st.spinner("Extracting Valve List..."):
+                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control), Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL valves shown in P&ID. Do not miss any valve."
+                parts = [{"text": valve_prompt}]
+                for f in [valve_pid_file, valve_ds_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.valve_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 Valve List Found! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
+                    except:
+                        st.warning(f"{model} Timed Out, Trying Next...")
+                if not done:
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
+    if st.session_state.valve_text:
+        st.write("### 🔧 **RESULT - VALVE LIST**")
+        df3 = parse_table(st.session_state.valve_text)
+        if df3 is not None:
+            st.dataframe(df3, use_container_width=True)
+            st.write(f"**Total Valves: {len(df3)}**")
+            st.download_button("📥 **DOWNLOAD VALVE EXCEL**", data=df3.to_csv(index=False).encode(), file_name="Aditya_Valve_List.csv", mime="text/csv")
+        else:
+            st.write(st.session_state.valve_text)
 
 st.markdown("---")
 st.markdown("<p style='text-align:center; color:white;'>Made with ❤️ by <b>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
