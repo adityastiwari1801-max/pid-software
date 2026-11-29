@@ -55,12 +55,12 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ===== NEW TITLE - BOLD + HIGHLIGHT =====
+# ===== NEW TITLE - BOLD + HIGHLIGHT - NO FIRE =====
 st.markdown("""
 <h1 style="text-align:center; font-size:42px; font-weight:900; line-height:1.2; color:white;">
 🏭 PIPING DOCUMENT<br>SOFTWARE
 <br>
-<span style="background:#FFD700; color:#000000; padding:6px 22px; border-radius:12px; font-size:38px; font-weight:900; display:inline-block; margin-top:10px; box-shadow:0 0 20px rgba(255,215,0,0.6);">BY ADITYA 🔥</span>
+<span style="background:#FFD700; color:#000000; padding:6px 22px; border-radius:12px; font-size:38px; font-weight:900; display:inline-block; margin-top:10px; box-shadow:0 0 20px rgba(255,215,0,0.6);">BY ADITYA</span>
 </h1>
 """, unsafe_allow_html=True)
 st.markdown("<p style='text-align:center; color:#FFD700; font-size:19px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & ISO Checking | Made for Engineers</b></p>", unsafe_allow_html=True)
