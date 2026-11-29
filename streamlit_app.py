@@ -24,7 +24,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & Valve MTO Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & ISO Checking | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
 st.write("### 🔑 Enter API Key")
@@ -75,9 +75,9 @@ if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 if "valve_text" not in st.session_state: st.session_state.valve_text = ""
-if "valve_mto_text" not in st.session_state: st.session_state.valve_mto_text = ""
+if "iso_text" not in st.session_state: st.session_state.iso_text = ""
 
-tab_flow, tab_line, tab_equip, tab_valve, tab_mto = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📦  VALVE MTO"])
+tab_flow, tab_line, tab_equip, tab_valve, tab_iso = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING"])
 
 # ---------- TAB 1 - FLOW ----------
 with tab_flow:
@@ -265,27 +265,29 @@ with tab_valve:
         else:
             st.write(clean_text(st.session_state.valve_text))
 
-# ---------- TAB 5 - VALVE MTO - NEW - SAME 2 BOXES ----------
-with tab_mto:
-    st.write("### 📦 STEP 1: Upload P&ID")
-    mto_pid_file = st.file_uploader("Insert P&ID Here For Valve MTO", type=["jpg","png","jpeg","pdf"], key="mto_pid")
-    if mto_pid_file:
-        st.success("✅ P&ID Received For Valve MTO!")
-    st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional)")
-    st.write("For Valve Type, Size, Rating, MOC, Design Pressure, Design Temperature & All Valve Data")
-    mto_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="mto_ds")
-    if mto_ds_file:
-        st.success("✅ Valve Data Sheet Received!")
-    if st.button("📦 SHOW VALVE MTO", use_container_width=True):
+# ---------- TAB 5 - ISO CHECKING - NEW - VALVE MTO HATA DIYA ----------
+with tab_iso:
+    st.write("### 📐 STEP 1: Upload P&ID")
+    iso_pid_file = st.file_uploader("Insert P&ID Here", type=["jpg","png","jpeg","pdf"], key="iso_pid")
+    if iso_pid_file:
+        st.success("✅ P&ID Received!")
+    st.write("### 📐 STEP 2: Upload Isometric Drawing")
+    st.write("For Checking - Line Number, Size, Valve, Flow Direction, From-To Equipment")
+    iso_drawing_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="iso_drawing")
+    if iso_drawing_file:
+        st.success("✅ Isometric Drawing Received!")
+    if st.button("📐 CHECK ISO vs P&ID", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
-        elif not mto_pid_file:
-            st.warning("Please Upload P&ID In The Above Box First")
+        elif not iso_pid_file:
+            st.warning("Please Upload P&ID First")
+        elif not iso_drawing_file:
+            st.warning("Please Upload Isometric Drawing In STEP 2 First")
         else:
-            with st.spinner("Calculating Valve MTO..."):
-                mto_prompt = "Create VALVE MTO - Material Take Off - from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control, XV, TCV, PCV), Size (NPS / Inch), Pressure Rating / Class, Material of Construction (MOC), Service / Fluid, Design Pressure, Design Temperature, Quantity (Nos), Remarks. IMPORTANT: Group same valves together - Do NOT list one by one. Example - If 4 Nos of 2 inch Gate Valve Class 150 CS are there, make ONE row with Quantity 4. Do NOT use ** stars. Do NOT invent / guess valves. Only count valves clearly visible in P&ID. If data not visible, write '-'. At end add TOTAL QUANTITY row."
-                parts = [{"text": mto_prompt}]
-                for f in [mto_pid_file, mto_ds_file]:
+            with st.spinner("Checking ISO vs P&ID... Please Wait..."):
+                iso_prompt = "You are a Piping Checker. Compare FIRST image (P&ID) with SECOND image (Isometric Drawing) and give ISO CHECKING REPORT in a MARKDOWN TABLE with columns: Sr No, Line Number, Check Point (Line Size, From-To Equipment, Valve, Flow Direction, Flange / Fitting), As Per P&ID, As Per Isometric, Status (OK / MISMATCH / MISSING), Remarks / Action Required. IMPORTANT: Do NOT use ** stars. Do NOT invent data. Only compare what is clearly visible in both drawings. If not visible, write Not Visible. Check carefully: 1. Line Number same hai ya nahi, 2. Line Size same hai ya nahi, 3. Valve same hai ya Iso me missing / extra hai, 4. Flow Direction sahi hai ya ulta hai, 5. From-To Equipment same hai ya nahi. At end give Summary: Total Checks, Total OK, Total MISMATCH, Total MISSING."
+                parts = [{"text": iso_prompt}]
+                for f in [iso_pid_file, iso_drawing_file]:
                     if f:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
@@ -296,8 +298,8 @@ with tab_mto:
                         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
                         r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
                         if r.status_code == 200:
-                            st.session_state.valve_mto_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                            st.success(f"🎉 Valve MTO Found! Model: {model}")
+                            st.session_state.iso_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 ISO Checking Done! Model: {model}")
                             done = True
                             break
                         else:
@@ -306,15 +308,15 @@ with tab_mto:
                         st.warning(f"{model} Timed Out, Trying Next...")
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
-    if st.session_state.valve_mto_text:
-        st.write("### 📦 RESULT - VALVE MTO")
-        df4 = parse_table(st.session_state.valve_mto_text)
+    if st.session_state.iso_text:
+        st.write("### 📐 RESULT - ISO CHECKING REPORT")
+        df4 = parse_table(st.session_state.iso_text)
         if df4 is not None:
             st.dataframe(df4, use_container_width=True)
-            st.write(f"Total Items in MTO: {len(df4)}")
-            st.download_button("📥 DOWNLOAD VALVE MTO EXCEL", data=df4.to_csv(index=False).encode(), file_name="Aditya_Valve_MTO.csv", mime="text/csv")
+            st.write(f"Total Checks: {len(df4)}")
+            st.download_button("📥 DOWNLOAD ISO CHECKING EXCEL", data=df4.to_csv(index=False).encode(), file_name="Aditya_ISO_Checking.csv", mime="text/csv")
         else:
-            st.write(clean_text(st.session_state.valve_mto_text))
+            st.write(clean_text(st.session_state.iso_text))
 
 st.markdown("---")
 st.markdown("<p style='text-align:center; color:white;'>Made with ❤️ by <b>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
