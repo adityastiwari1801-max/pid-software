@@ -12,7 +12,7 @@ st.markdown("""
     h1 { color: white !important; text-align: center; font-size: 42px !important; text-shadow: 2px 2px 10px #00E5FF; }
     h3, h2 { color: #FFD700 !important; font-weight: 900 !important; }
     p, label { color: white !important; font-weight: bold !important; }
-    div[data-testid="stTabs"] button { background: linear-gradient(90deg, #FF0000, #FFC300) !important; color: white !important; font-size: 20px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 20px !important; text-transform: uppercase; }
+    div[data-testid="stTabs"] button { background: linear-gradient(90deg, #FF0000, #FFC300) !important; color: white !important; font-size: 18px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 16px !important; text-transform: uppercase; }
     div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; font-weight: 900 !important; }
     .stButton > button { background: linear-gradient(90deg, #E60000, #FFD700) !important; color: black !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,0,0,0.5); }
     .stButton > button:hover { transform: scale(1.02); }
@@ -24,7 +24,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List & Valve List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & Valve MTO Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
 st.write("### 🔑 Enter API Key")
@@ -56,7 +56,6 @@ def compress_image(file):
         file.seek(0)
         return base64.b64encode(file.read()).decode(), file.type or "application/pdf"
 
-# ===== FIX - ** HATAO - CLEAN TABLE =====
 def clean_text(t):
     if not isinstance(t, str): return t
     return t.replace("**", "").replace("__", "").strip()
@@ -76,8 +75,9 @@ if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 if "valve_text" not in st.session_state: st.session_state.valve_text = ""
+if "valve_mto_text" not in st.session_state: st.session_state.valve_mto_text = ""
 
-tab_flow, tab_line, tab_equip, tab_valve = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST"])
+tab_flow, tab_line, tab_equip, tab_valve, tab_mto = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📦  VALVE MTO"])
 
 # ---------- TAB 1 - FLOW ----------
 with tab_flow:
@@ -92,7 +92,7 @@ with tab_flow:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Flow..."):
-                flow_prompt = "Look at this P&ID and explain step-by-step FLOW in simple English. Do NOT use ** stars. Where does it start, which Equipment does it pass through, where does it end. Explain each equipment in a separate line."
+                flow_prompt = "Look at this P&ID and explain step-by-step FLOW in simple English. Do NOT use ** stars. Where does it start, which Equipment does it pass through, where does it end."
                 parts = [{"text": flow_prompt}]
                 b64, mime = compress_image(flow_pid_file)
                 parts.append({"inline_data": {"mime_type": mime, "data": b64}})
@@ -181,7 +181,7 @@ with tab_equip:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Equipment List..."):
-                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. IMPORTANT: Do NOT use ** stars anywhere. Write plain text only. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL equipment."
+                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent tags. Only copy exact tag as written. If not visible write Not Visible. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'."
                 parts = [{"text": equip_prompt}]
                 for f in [equip_pid_file, equip_ds_file]:
                     if f:
@@ -232,7 +232,7 @@ with tab_valve:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Valve List..."):
-                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control), Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. IMPORTANT: Do NOT use ** stars anywhere. Write plain text only. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL valves shown in P&ID."
+                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control), Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent / guess any Valve Tag. Only copy EXACT tag as written in P&ID. If tag is not clearly visible, write Not Visible. Do NOT create tags like V-011-U, V-TCV011-U. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'."
                 parts = [{"text": valve_prompt}]
                 for f in [valve_pid_file, valve_ds_file]:
                     if f:
@@ -264,6 +264,57 @@ with tab_valve:
             st.download_button("📥 DOWNLOAD VALVE EXCEL", data=df3.to_csv(index=False).encode(), file_name="Aditya_Valve_List.csv", mime="text/csv")
         else:
             st.write(clean_text(st.session_state.valve_text))
+
+# ---------- TAB 5 - VALVE MTO - NEW - SAME 2 BOXES ----------
+with tab_mto:
+    st.write("### 📦 STEP 1: Upload P&ID")
+    mto_pid_file = st.file_uploader("Insert P&ID Here For Valve MTO", type=["jpg","png","jpeg","pdf"], key="mto_pid")
+    if mto_pid_file:
+        st.success("✅ P&ID Received For Valve MTO!")
+    st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional)")
+    st.write("For Valve Type, Size, Rating, MOC, Design Pressure, Design Temperature & All Valve Data")
+    mto_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="mto_ds")
+    if mto_ds_file:
+        st.success("✅ Valve Data Sheet Received!")
+    if st.button("📦 SHOW VALVE MTO", use_container_width=True):
+        if not api_key:
+            st.error("Please Enter API Key First")
+        elif not mto_pid_file:
+            st.warning("Please Upload P&ID In The Above Box First")
+        else:
+            with st.spinner("Calculating Valve MTO..."):
+                mto_prompt = "Create VALVE MTO - Material Take Off - from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control, XV, TCV, PCV), Size (NPS / Inch), Pressure Rating / Class, Material of Construction (MOC), Service / Fluid, Design Pressure, Design Temperature, Quantity (Nos), Remarks. IMPORTANT: Group same valves together - Do NOT list one by one. Example - If 4 Nos of 2 inch Gate Valve Class 150 CS are there, make ONE row with Quantity 4. Do NOT use ** stars. Do NOT invent / guess valves. Only count valves clearly visible in P&ID. If data not visible, write '-'. At end add TOTAL QUANTITY row."
+                parts = [{"text": mto_prompt}]
+                for f in [mto_pid_file, mto_ds_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.valve_mto_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 Valve MTO Found! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
+                    except:
+                        st.warning(f"{model} Timed Out, Trying Next...")
+                if not done:
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
+    if st.session_state.valve_mto_text:
+        st.write("### 📦 RESULT - VALVE MTO")
+        df4 = parse_table(st.session_state.valve_mto_text)
+        if df4 is not None:
+            st.dataframe(df4, use_container_width=True)
+            st.write(f"Total Items in MTO: {len(df4)}")
+            st.download_button("📥 DOWNLOAD VALVE MTO EXCEL", data=df4.to_csv(index=False).encode(), file_name="Aditya_Valve_MTO.csv", mime="text/csv")
+        else:
+            st.write(clean_text(st.session_state.valve_mto_text))
 
 st.markdown("---")
 st.markdown("<p style='text-align:center; color:white;'>Made with ❤️ by <b>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
