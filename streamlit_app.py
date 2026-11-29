@@ -14,7 +14,6 @@ if api_key:
 else:
     st.warning("Key dalo")
 
-# Ye button dabake dekh teri Key ko kaunsa model mil raha hai
 if api_key and st.button("Check - Meri Key ko kaunsa Model milega?"):
     try:
         r = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}&pageSize=100", timeout=30)
@@ -24,11 +23,6 @@ if api_key and st.button("Check - Meri Key ko kaunsa Model milega?"):
         st.write(flash)
     except Exception as e:
         st.error(f"Check fail: {e}")
-
-st.write("### STEP 1: Upload P&ID")
-pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-st.write("### STEP 2: Upload Process Data Sheet (Optional)")
-datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
 
 def compress_image(file):
     try:
@@ -55,83 +49,93 @@ def parse_table(text):
 if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 
-# --- NAYA: FLOW WALA BUTTON - KAL WALE KE UPAR HI ---
-st.divider()
-if st.button("FLOW DEKHO", use_container_width=True):
-    if not api_key:
-        st.error("Pehle upar API Key dalo")
-    elif not pid_file:
-        st.warning("Pehle P&ID dalo bhai")
-    else:
-        with st.spinner("Flow nikal raha hu..."):
-            flow_prompt = "Is P&ID ko dekh ke step-by-step FLOW batao. Kahan se start hota hai, kaunse Equipment se hokar jata hai, kahan end hota hai. Agar Process Data Sheet hai to usse Pressure / Temp bhi match karo. Simple Hindi + English me samjhao, har equipment alag line me."
-            parts = [{"text": flow_prompt}]
-            for f in [pid_file, datasheet_file]:
-                if f:
-                    b64, mime = compress_image(f)
-                    parts.append({"inline_data": {"mime_type": mime, "data": b64}})
-            # Wahi model jo Generate me chalta hai - 2.0 nahi
-            models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
-            done = False
-            for model in models:
-                try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-                    r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
-                    if r.status_code == 200:
-                        st.session_state.flow_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                        st.success(f"Flow Mil Gaya! Model: {model}")
-                        done = True
-                        break
-                    else:
-                        st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
-                except:
-                    st.warning(f"{model} timed out, trying next...")
-            if not done:
-                st.error("Gemini busy hai. 2 min ruko aur dobara FLOW DEKHO dabao.")
+# ============ UPAR 2 TAB - ALAG ALAG COLUMN ============
+tab_flow, tab_line = st.tabs(["FLOW", "LINE LIST"])
 
-if st.session_state.flow_text:
-    st.write("### FLOW - KAHAN SE KAHAN JATA HAI")
-    st.write(st.session_state.flow_text)
-    st.divider()
+# ---------- TAB 1 - FLOW WALA - ALAG ----------
+with tab_flow:
+    st.write("### FLOW KE LIYE P&ID DALO")
+    flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
+    if flow_pid_file:
+        st.success("Flow wali P&ID mil gayi!")
 
-if st.button("Generate"):
-    if not api_key:
-        st.error("Pehle upar API Key dalo")
-    elif not pid_file:
-        st.warning("Please upload P&ID first")
-    else:
-        with st.spinner("Generating..."):
-            prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. If no Data Sheet, write '-' in Pressure and Temperature."
-            parts = [{"text": prompt}]
-            for f in [pid_file, datasheet_file]:
-                if f:
-                    b64, mime = compress_image(f)
-                    parts.append({"inline_data": {"mime_type": mime, "data": b64}})
-            # NAYI KEY KE LIYE SAHI MODEL - 2.5 / 2.0 mat dalna
-            models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
-            done = False
-            for model in models:
-                try:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-                    r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
-                    if r.status_code == 200:
-                        st.session_state.result_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                        st.success(f"Completed! Model: {model}")
-                        done = True
-                        break
-                    else:
-                        st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
-                except:
-                    st.warning(f"{model} timed out, trying next...")
-            if not done:
-                st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao.")
+    if st.button("FLOW DEKHO", use_container_width=True):
+        if not api_key:
+            st.error("Pehle upar API Key dalo")
+        elif not flow_pid_file:
+            st.warning("Pehle upar wale Box me Flow wali P&ID dalo bhai")
+        else:
+            with st.spinner("Flow nikal raha hu..."):
+                flow_prompt = "Is P&ID ko dekh ke step-by-step FLOW batao. Kahan se start hota hai, kaunse Equipment se hokar jata hai, kahan end hota hai. Simple Hindi + English me samjhao, har equipment alag line me."
+                parts = [{"text": flow_prompt}]
+                b64, mime = compress_image(flow_pid_file)
+                parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.flow_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"Flow Mil Gaya! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
+                    except:
+                        st.warning(f"{model} timed out, trying next...")
+                if not done:
+                    st.error("Gemini busy hai. 2 min ruko aur dobara FLOW DEKHO dabao.")
 
-if st.session_state.result_text:
-    st.write("### RESULT - LINE LIST")
-    df = parse_table(st.session_state.result_text)
-    if df is not None:
-        st.dataframe(df, use_container_width=True)
-        st.write(f"Total Lines: {len(df)}")
-        st.download_button("📥 DOWNLOAD EXCEL", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
-    else:
-        st.write(st.session_state.result_text)
+    if st.session_state.flow_text:
+        st.write("### FLOW - KAHAN SE KAHAN JATA HAI")
+        st.write(st.session_state.flow_text)
+
+# ---------- TAB 2 - LINE LIST WALA - LOCKED - NO CHED-CHAD ----------
+with tab_line:
+    st.write("### STEP 1: Upload P&ID")
+    pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
+    st.write("### STEP 2: Upload Process Data Sheet (Optional)")
+    datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
+
+    if st.button("Generate"):
+        if not api_key:
+            st.error("Pehle upar API Key dalo")
+        elif not pid_file:
+            st.warning("Please upload P&ID first")
+        else:
+            with st.spinner("Generating..."):
+                prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. If no Data Sheet, write '-' in Pressure and Temperature."
+                parts = [{"text": prompt}]
+                for f in [pid_file, datasheet_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.result_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"Completed! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
+                    except:
+                        st.warning(f"{model} timed out, trying next...")
+                if not done:
+                    st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao.")
+
+    if st.session_state.result_text:
+        st.write("### RESULT - LINE LIST")
+        df = parse_table(st.session_state.result_text)
+        if df is not None:
+            st.dataframe(df, use_container_width=True)
+            st.write(f"Total Lines: {len(df)}")
+            st.download_button("📥 DOWNLOAD EXCEL", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
+        else:
+            st.write(st.session_state.result_text)
