@@ -3,7 +3,7 @@ import requests, base64, io
 import pandas as pd
 from PIL import Image
 
-st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
+st.set_page_config(page_title="Piping Document Software - Aditya", layout="wide", page_icon="🏭")
 
 # ===== BLACK BG - SAB BUTTON WHITE =====
 st.markdown("""
@@ -24,7 +24,6 @@ st.markdown("""
     div[data-testid="stTabs"] button[aria-selected="true"] { background: #FFFFFF !important; color: black !important; font-weight: 900 !important; border: none !important; }
     div[data-testid="stTabs"] button[aria-selected="true"] * { color: black !important; }
 
-    /* SAB MAIN BUTTON - PURE WHITE + BLACK TEXT */
     .stButton > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: 2px solid #FFFFFF !important; box-shadow: 0 0 15px rgba(255,255,255,0.35) !important; white-space: normal !important; }
     .stButton > button * { color: #000000 !important; font-weight: 900 !important; }
     .stButton > button p { color: #000000 !important; }
@@ -34,11 +33,9 @@ st.markdown("""
     .stButton > button:active { background: #FFFFFF !important; }
     .stButton > button:focus { background: #FFFFFF !important; }
 
-    /* DOWNLOAD BUTTON - WHITE */
     div[data-testid="stDownloadButton"] > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-weight: 900 !important; border-radius: 12px !important; border: 2px solid #FFFFFF !important; }
     div[data-testid="stDownloadButton"] > button * { color: #000000 !important; }
 
-    /* UPLOAD BUTTON - WHITE - YE BHI */
     div[data-testid="stFileUploader"] button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; border-radius: 10px !important; font-weight: 900 !important; border: none !important; }
     div[data-testid="stFileUploader"] button * { color: #000000 !important; }
 
@@ -47,7 +44,6 @@ st.markdown("""
     div[data-testid="stFileUploader"] { background: #0A0A0A !important; border-radius: 18px !important; padding: 16px !important; border: 2px dashed #00E5FF !important; }
     div[data-testid="stFileUploader"] * { color: white !important; font-weight: 700 !important; }
     div[data-testid="stFileUploader"] section { background: #111111 !important; border-radius: 12px !important; }
-    /* Uploader ke andar ka UPLOAD button phir se WHITE - upar wala rule override na ho isliye dobara */
     div[data-testid="stFileUploader"] section button { background: #FFFFFF !important; color: #000000 !important; }
     div[data-testid="stFileUploader"] section button * { color: #000000 !important; }
 
@@ -59,7 +55,14 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
+# ===== NEW TITLE - BOLD + HIGHLIGHT =====
+st.markdown("""
+<h1 style="text-align:center; font-size:42px; font-weight:900; line-height:1.2; color:white;">
+🏭 PIPING DOCUMENT<br>SOFTWARE
+<br>
+<span style="background:#FFD700; color:#000000; padding:6px 22px; border-radius:12px; font-size:38px; font-weight:900; display:inline-block; margin-top:10px; box-shadow:0 0 20px rgba(255,215,0,0.6);">BY ADITYA 🔥</span>
+</h1>
+""", unsafe_allow_html=True)
 st.markdown("<p style='text-align:center; color:#FFD700; font-size:19px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & ISO Checking | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
@@ -360,4 +363,4 @@ with tab_iso:
             st.write(clean_text(st.session_state.iso_text))
 
 st.markdown("---")
-st.markdown("<p style='text-align:center; color:#888888;'>Made with ❤️ by <b style='color:white;'>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#888888;'>Made with ❤️ by <b style='color:white;'>ADITYA</b> | PIPING DOCUMENT SOFTWARE</p>", unsafe_allow_html=True)
