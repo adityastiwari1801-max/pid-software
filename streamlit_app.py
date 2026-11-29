@@ -79,7 +79,7 @@ if "iso_text" not in st.session_state: st.session_state.iso_text = ""
 
 tab_flow, tab_line, tab_equip, tab_valve, tab_iso = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING"])
 
-# ---------- TAB 1 - FLOW ----------
+# ---------- TAB 1 - FLOW - LOCKED ----------
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
@@ -117,7 +117,7 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ---------- TAB 2 - LINE LIST ----------
+# ---------- TAB 2 - LINE LIST - LOCKED ----------
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
@@ -163,7 +163,7 @@ with tab_line:
         else:
             st.write(clean_text(st.session_state.result_text))
 
-# ---------- TAB 3 - EQUIPMENT LIST ----------
+# ---------- TAB 3 - EQUIPMENT LIST - LOCKED ----------
 with tab_equip:
     st.write("### ⚙️ STEP 1: Upload P&ID")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
@@ -214,7 +214,7 @@ with tab_equip:
         else:
             st.write(clean_text(st.session_state.equip_text))
 
-# ---------- TAB 4 - VALVE LIST ----------
+# ---------- TAB 4 - VALVE LIST - LOCKED ----------
 with tab_valve:
     st.write("### 🔧 STEP 1: Upload P&ID")
     valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
@@ -265,7 +265,7 @@ with tab_valve:
         else:
             st.write(clean_text(st.session_state.valve_text))
 
-# ---------- TAB 5 - ISO CHECKING - NEW - VALVE MTO HATA DIYA ----------
+# ---------- TAB 5 - ISO CHECKING - NEW 4 BOXES ----------
 with tab_iso:
     st.write("### 📐 STEP 1: Upload P&ID")
     iso_pid_file = st.file_uploader("Insert P&ID Here", type=["jpg","png","jpeg","pdf"], key="iso_pid")
@@ -276,6 +276,16 @@ with tab_iso:
     iso_drawing_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="iso_drawing")
     if iso_drawing_file:
         st.success("✅ Isometric Drawing Received!")
+    st.write("### 📋 STEP 3: Upload Line List (Optional)")
+    st.write("For Confirming Line Number, Line Size, From-To, Design Pressure / Temperature")
+    iso_line_file = st.file_uploader("Insert Line List Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_line")
+    if iso_line_file:
+        st.success("✅ Line List Received!")
+    st.write("### 🔧 STEP 4: Upload Valve List (Optional)")
+    st.write("For Confirming Valve Tag, Valve Type, Valve Size, Rating - Missing / Extra Valve Check")
+    iso_valve_file = st.file_uploader("Insert Valve List Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_valve")
+    if iso_valve_file:
+        st.success("✅ Valve List Received!")
     if st.button("📐 CHECK ISO vs P&ID", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -284,10 +294,10 @@ with tab_iso:
         elif not iso_drawing_file:
             st.warning("Please Upload Isometric Drawing In STEP 2 First")
         else:
-            with st.spinner("Checking ISO vs P&ID... Please Wait..."):
-                iso_prompt = "You are a Piping Checker. Compare FIRST image (P&ID) with SECOND image (Isometric Drawing) and give ISO CHECKING REPORT in a MARKDOWN TABLE with columns: Sr No, Line Number, Check Point (Line Size, From-To Equipment, Valve, Flow Direction, Flange / Fitting), As Per P&ID, As Per Isometric, Status (OK / MISMATCH / MISSING), Remarks / Action Required. IMPORTANT: Do NOT use ** stars. Do NOT invent data. Only compare what is clearly visible in both drawings. If not visible, write Not Visible. Check carefully: 1. Line Number same hai ya nahi, 2. Line Size same hai ya nahi, 3. Valve same hai ya Iso me missing / extra hai, 4. Flow Direction sahi hai ya ulta hai, 5. From-To Equipment same hai ya nahi. At end give Summary: Total Checks, Total OK, Total MISMATCH, Total MISSING."
+            with st.spinner("Checking ISO vs P&ID + Line List + Valve List... Please Wait..."):
+                iso_prompt = "You are a Piping Checker. FIRST image is P&ID, SECOND image is Isometric Drawing, THIRD image/file is Line List (if given), FOURTH image/file is Valve List (if given). Compare all and give ISO CHECKING REPORT in a MARKDOWN TABLE with columns: Sr No, Line Number, Check Point (Line Size, From-To Equipment, Valve, Flow Direction, Flange / Fitting), As Per P&ID / Line List / Valve List, As Per Isometric, Status (OK / MISMATCH / MISSING), Remarks / Action Required. IMPORTANT: Do NOT use ** stars. Do NOT invent data. Only compare what is clearly visible. If not visible, write Not Visible. Check carefully: 1. Line Number same hai ya nahi - Use Line List to confirm, 2. Line Size same hai ya nahi - Use Line List to confirm, 3. Valve same hai ya Iso me missing / extra hai - Use Valve List to confirm, 4. Flow Direction sahi hai ya ulta hai, 5. From-To Equipment same hai ya nahi. At end give Summary: Total Checks, Total OK, Total MISMATCH, Total MISSING."
                 parts = [{"text": iso_prompt}]
-                for f in [iso_pid_file, iso_drawing_file]:
+                for f in [iso_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
                     if f:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
