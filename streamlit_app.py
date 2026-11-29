@@ -5,7 +5,6 @@ from PIL import Image
 
 st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
 
-# ============ UI - BLACK BOX - BOLD TABS ============
 st.markdown("""
 <style>
     .main { background: linear-gradient(180deg, #0F2027 0%, #203A43 50%, #2C5364 100%); }
@@ -71,16 +70,14 @@ if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 
-# ============ 3 TABS - SAB BOLD ============
 tab_flow, tab_line, tab_equip = st.tabs(["🌊  **FLOW**", "📋  **LINE LIST**", "⚙️  **EQUIPMENT LIST**"])
 
-# ---------- TAB 1 - FLOW ----------
+# ---------- TAB 1 - FLOW - LOCKED ----------
 with tab_flow:
     st.write("### 🌊 **Upload P&ID For Flow**")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
     if flow_pid_file:
         st.success("✅ P&ID Received For Flow!")
-
     if st.button("🚀 **SHOW FLOW**", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -109,7 +106,6 @@ with tab_flow:
                         st.warning(f"{model} Timed Out, Trying Next...")
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
-
     if st.session_state.flow_text:
         st.write("### 🌊 **FLOW - From Start To End**")
         st.info(st.session_state.flow_text)
@@ -120,7 +116,6 @@ with tab_line:
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
     st.write("### 📄 **STEP 2: Upload Process Data Sheet (Optional)**")
     datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
-
     if st.button("⚡ **Generate**"):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -151,7 +146,6 @@ with tab_line:
                         st.warning(f"{model} Timed Out, Trying Next...")
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
-
     if st.session_state.result_text:
         st.write("### 📋 **RESULT - LINE LIST**")
         df = parse_table(st.session_state.result_text)
@@ -162,12 +156,18 @@ with tab_line:
         else:
             st.write(st.session_state.result_text)
 
-# ---------- TAB 3 - EQUIPMENT LIST - NEW - SAME AS FLOW ----------
+# ---------- TAB 3 - EQUIPMENT LIST - NEW 2 BOXES ----------
 with tab_equip:
-    st.write("### ⚙️ **Upload P&ID For Equipment List**")
+    st.write("### ⚙️ **STEP 1: Upload P&ID**")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
     if equip_pid_file:
         st.success("✅ P&ID Received For Equipment List!")
+
+    st.write("### 📄 **STEP 2: Upload Equipment Data Sheet (Optional)**")
+    st.write("**For Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, MOC, Capacity & All Equipment Data**")
+    equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
+    if equip_ds_file:
+        st.success("✅ Equipment Data Sheet Received!")
 
     if st.button("⚙️ **SHOW EQUIPMENT LIST**", use_container_width=True):
         if not api_key:
@@ -176,10 +176,12 @@ with tab_equip:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Equipment List..."):
-                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction, Capacity / Size, Remarks. List ALL equipment - Pump, Vessel, Tank, Heat Exchanger, Column, Compressor, Filter, etc. Do not miss any equipment shown in P&ID."
+                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL equipment - Pump, Vessel, Tank, Heat Exchanger, Column, Compressor, Filter, etc. Do not miss any equipment."
                 parts = [{"text": equip_prompt}]
-                b64, mime = compress_image(equip_pid_file)
-                parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                for f in [equip_pid_file, equip_ds_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
                 done = False
                 for model in models:
