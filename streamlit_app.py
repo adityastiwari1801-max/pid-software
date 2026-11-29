@@ -3,18 +3,39 @@ import requests, base64, io
 import pandas as pd
 from PIL import Image
 
-st.set_page_config(page_title="PID Software", layout="wide")
-st.title("PID SOFTWARE - Aditya")
+st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
 
-st.write("### Enter API Key")
+# ============ UI MAKEUP - COLORFUL - LOGIC KO HAATH NAHI ============
+st.markdown("""
+<style>
+    .main { background: linear-gradient(180deg, #0F2027 0%, #203A43 50%, #2C5364 100%); }
+    .stApp { background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); }
+    h1 { color: white !important; text-align: center; font-size: 42px !important; text-shadow: 2px 2px 10px #00E5FF; }
+    h3, h2 { color: #FFD700 !important; }
+    p, label { color: white !important; }
+    div[data-testid="stTabs"] button { background: #FF6B35 !important; color: white !important; font-size: 20px !important; font-weight: bold !important; border-radius: 12px !important; padding: 10px 30px !important; }
+    div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; }
+    .stButton > button { background: linear-gradient(90deg, #FF512F, #F09819) !important; color: white !important; font-size: 18px !important; font-weight: bold !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,81,47,0.5); }
+    .stButton > button:hover { transform: scale(1.02); }
+    div[data-testid="stFileUploader"] { background: white; border-radius: 15px; padding: 15px; border: 3px dashed #FF512F; }
+    .stDataFrame { background: white; border-radius: 15px; }
+    .stSuccess { background: #00C853 !important; color: white !important; border-radius: 10px; }
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID → Flow & Line List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("---")
+
+st.write("### 🔑 Enter API Key")
 user_key = st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key = user_key or st.secrets.get("GEMINI_API_KEY", "")
 if api_key:
-    st.success("Key Ready")
+    st.success("✅ Key Ready - Chal Shuru Karte Hai")
 else:
-    st.warning("Key dalo")
+    st.warning("⚠️ Key dalo")
 
-if api_key and st.button("Check - Meri Key ko kaunsa Model milega?"):
+if api_key and st.button("🔍 Check - Meri Key ko kaunsa Model milega?"):
     try:
         r = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}&pageSize=100", timeout=30)
         names = [m["name"].replace("models/","") for m in r.json().get("models",[])]
@@ -49,17 +70,17 @@ def parse_table(text):
 if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 
-# ============ UPAR 2 TAB - ALAG ALAG COLUMN ============
-tab_flow, tab_line = st.tabs(["FLOW", "LINE LIST"])
+# ============ UPAR 2 TAB ============
+tab_flow, tab_line = st.tabs(["🌊  FLOW", "📋  LINE LIST"])
 
-# ---------- TAB 1 - FLOW WALA - ALAG ----------
+# ---------- TAB 1 - FLOW ----------
 with tab_flow:
-    st.write("### FLOW KE LIYE P&ID DALO")
+    st.write("### 🌊 FLOW KE LIYE P&ID DALO")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
     if flow_pid_file:
-        st.success("Flow wali P&ID mil gayi!")
+        st.success("✅ Flow wali P&ID mil gayi!")
 
-    if st.button("FLOW DEKHO", use_container_width=True):
+    if st.button("🚀 FLOW DEKHO", use_container_width=True):
         if not api_key:
             st.error("Pehle upar API Key dalo")
         elif not flow_pid_file:
@@ -78,7 +99,7 @@ with tab_flow:
                         r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
                         if r.status_code == 200:
                             st.session_state.flow_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                            st.success(f"Flow Mil Gaya! Model: {model}")
+                            st.success(f"🎉 Flow Mil Gaya! Model: {model}")
                             done = True
                             break
                         else:
@@ -89,17 +110,17 @@ with tab_flow:
                     st.error("Gemini busy hai. 2 min ruko aur dobara FLOW DEKHO dabao.")
 
     if st.session_state.flow_text:
-        st.write("### FLOW - KAHAN SE KAHAN JATA HAI")
-        st.write(st.session_state.flow_text)
+        st.write("### 🌊 FLOW - KAHAN SE KAHAN JATA HAI")
+        st.info(st.session_state.flow_text)
 
-# ---------- TAB 2 - LINE LIST WALA - LOCKED - NO CHED-CHAD ----------
+# ---------- TAB 2 - LINE LIST - LOCKED - NO CHED-CHAD ----------
 with tab_line:
-    st.write("### STEP 1: Upload P&ID")
+    st.write("### 📋 STEP 1: Upload P&ID")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-    st.write("### STEP 2: Upload Process Data Sheet (Optional)")
+    st.write("### 📄 STEP 2: Upload Process Data Sheet (Optional)")
     datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
 
-    if st.button("Generate"):
+    if st.button("⚡ Generate"):
         if not api_key:
             st.error("Pehle upar API Key dalo")
         elif not pid_file:
@@ -120,7 +141,7 @@ with tab_line:
                         r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
                         if r.status_code == 200:
                             st.session_state.result_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                            st.success(f"Completed! Model: {model}")
+                            st.success(f"✅ Completed! Model: {model}")
                             done = True
                             break
                         else:
@@ -131,7 +152,7 @@ with tab_line:
                     st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao.")
 
     if st.session_state.result_text:
-        st.write("### RESULT - LINE LIST")
+        st.write("### 📋 RESULT - LINE LIST")
         df = parse_table(st.session_state.result_text)
         if df is not None:
             st.dataframe(df, use_container_width=True)
@@ -139,3 +160,6 @@ with tab_line:
             st.download_button("📥 DOWNLOAD EXCEL", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
         else:
             st.write(st.session_state.result_text)
+
+st.markdown("---")
+st.markdown("<p style='text-align:center; color:white;'>Made with ❤️ by <b>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
