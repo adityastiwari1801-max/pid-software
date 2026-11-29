@@ -5,7 +5,7 @@ from PIL import Image
 
 st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
 
-# ============ UI MAKEUP - COLORFUL - LOGIC KO HAATH NAHI ============
+# ============ UI - BLACK UPLOAD BOX - ENGLISH ONLY ============
 st.markdown("""
 <style>
     .main { background: linear-gradient(180deg, #0F2027 0%, #203A43 50%, #2C5364 100%); }
@@ -17,33 +17,36 @@ st.markdown("""
     div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; }
     .stButton > button { background: linear-gradient(90deg, #FF512F, #F09819) !important; color: white !important; font-size: 18px !important; font-weight: bold !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,81,47,0.5); }
     .stButton > button:hover { transform: scale(1.02); }
-    div[data-testid="stFileUploader"] { background: white; border-radius: 15px; padding: 15px; border: 3px dashed #FF512F; }
+    /* INSERT BOX - BLACK */
+    div[data-testid="stFileUploader"] { background: #000000 !important; border-radius: 15px; padding: 15px; border: 3px dashed #00E5FF !important; }
+    div[data-testid="stFileUploader"] * { color: white !important; }
+    div[data-testid="stFileUploader"] section { background: #111111 !important; }
     .stDataFrame { background: white; border-radius: 15px; }
     .stSuccess { background: #00C853 !important; color: white !important; border-radius: 10px; }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID → Flow & Line List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow & Line List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
 st.write("### 🔑 Enter API Key")
 user_key = st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key = user_key or st.secrets.get("GEMINI_API_KEY", "")
 if api_key:
-    st.success("✅ Key Ready - Chal Shuru Karte Hai")
+    st.success("✅ Key Ready - Let's Start")
 else:
-    st.warning("⚠️ Key dalo")
+    st.warning("⚠️ Please Enter Key")
 
-if api_key and st.button("🔍 Check - Meri Key ko kaunsa Model milega?"):
+if api_key and st.button("🔍 Check - Which Model Is Available For My Key?"):
     try:
         r = requests.get(f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}&pageSize=100", timeout=30)
         names = [m["name"].replace("models/","") for m in r.json().get("models",[])]
         flash = [n for n in names if "flash" in n.lower()]
-        st.write("Teri Key ko ye Flash Model mil rahe hai:")
+        st.write("Available Flash Models For Your Key:")
         st.write(flash)
     except Exception as e:
-        st.error(f"Check fail: {e}")
+        st.error(f"Check Failed: {e}")
 
 def compress_image(file):
     try:
@@ -70,24 +73,24 @@ def parse_table(text):
 if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 
-# ============ UPAR 2 TAB ============
+# ============ 2 TABS ============
 tab_flow, tab_line = st.tabs(["🌊  FLOW", "📋  LINE LIST"])
 
 # ---------- TAB 1 - FLOW ----------
 with tab_flow:
-    st.write("### 🌊 FLOW KE LIYE P&ID DALO")
+    st.write("### 🌊 Upload P&ID For Flow")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
     if flow_pid_file:
-        st.success("✅ Flow wali P&ID mil gayi!")
+        st.success("✅ P&ID Received For Flow!")
 
-    if st.button("🚀 FLOW DEKHO", use_container_width=True):
+    if st.button("🚀 SHOW FLOW", use_container_width=True):
         if not api_key:
-            st.error("Pehle upar API Key dalo")
+            st.error("Please Enter API Key First")
         elif not flow_pid_file:
-            st.warning("Pehle upar wale Box me Flow wali P&ID dalo bhai")
+            st.warning("Please Upload P&ID In The Above Box First")
         else:
-            with st.spinner("Flow nikal raha hu..."):
-                flow_prompt = "Is P&ID ko dekh ke step-by-step FLOW batao. Kahan se start hota hai, kaunse Equipment se hokar jata hai, kahan end hota hai. Simple Hindi + English me samjhao, har equipment alag line me."
+            with st.spinner("Extracting Flow..."):
+                flow_prompt = "Look at this P&ID and explain step-by-step FLOW in simple English. Where does it start, which Equipment does it pass through, where does it end. Explain each equipment in a separate line."
                 parts = [{"text": flow_prompt}]
                 b64, mime = compress_image(flow_pid_file)
                 parts.append({"inline_data": {"mime_type": mime, "data": b64}})
@@ -99,21 +102,21 @@ with tab_flow:
                         r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
                         if r.status_code == 200:
                             st.session_state.flow_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                            st.success(f"🎉 Flow Mil Gaya! Model: {model}")
+                            st.success(f"🎉 Flow Found! Model: {model}")
                             done = True
                             break
                         else:
-                            st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
                     except:
-                        st.warning(f"{model} timed out, trying next...")
+                        st.warning(f"{model} Timed Out, Trying Next...")
                 if not done:
-                    st.error("Gemini busy hai. 2 min ruko aur dobara FLOW DEKHO dabao.")
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
 
     if st.session_state.flow_text:
-        st.write("### 🌊 FLOW - KAHAN SE KAHAN JATA HAI")
+        st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ---------- TAB 2 - LINE LIST - LOCKED - NO CHED-CHAD ----------
+# ---------- TAB 2 - LINE LIST - LOCKED ----------
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
@@ -122,9 +125,9 @@ with tab_line:
 
     if st.button("⚡ Generate"):
         if not api_key:
-            st.error("Pehle upar API Key dalo")
+            st.error("Please Enter API Key First")
         elif not pid_file:
-            st.warning("Please upload P&ID first")
+            st.warning("Please Upload P&ID First")
         else:
             with st.spinner("Generating..."):
                 prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. If no Data Sheet, write '-' in Pressure and Temperature."
@@ -145,11 +148,11 @@ with tab_line:
                             done = True
                             break
                         else:
-                            st.warning(f"{model} failed Code: {r.status_code} - Trying next...")
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
                     except:
-                        st.warning(f"{model} timed out, trying next...")
+                        st.warning(f"{model} Timed Out, Trying Next...")
                 if not done:
-                    st.error("Gemini busy hai. 2 min ruko aur dobara Generate dabao.")
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
 
     if st.session_state.result_text:
         st.write("### 📋 RESULT - LINE LIST")
