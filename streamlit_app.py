@@ -5,32 +5,29 @@ from PIL import Image
 
 st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
 
-# ============ UI - BLACK UPLOAD BOX - ENGLISH ONLY ============
+# ============ UI - BLACK BOX - BOLD TABS ============
 st.markdown("""
 <style>
     .main { background: linear-gradient(180deg, #0F2027 0%, #203A43 50%, #2C5364 100%); }
     .stApp { background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); }
     h1 { color: white !important; text-align: center; font-size: 42px !important; text-shadow: 2px 2px 10px #00E5FF; }
-    h3, h2 { color: #FFD700 !important; }
-    p, label { color: white !important; }
-    div[data-testid="stTabs"] button { background: #FF6B35 !important; color: white !important; font-size: 20px !important; font-weight: bold !important; border-radius: 12px !important; padding: 10px 30px !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; }
-    .stButton > button { background: linear-gradient(90deg, #FF512F, #F09819) !important; color: white !important; font-size: 18px !important; font-weight: bold !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,81,47,0.5); }
-    .stButton > button:hover { transform: scale(1.02); }
-    /* INSERT BOX - BLACK */
+    h3, h2 { color: #FFD700 !important; font-weight: 900 !important; }
+    p, label { color: white !important; font-weight: bold !important; }
+    div[data-testid="stTabs"] button { background: #FF6B35 !important; color: white !important; font-size: 22px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 30px !important; text-transform: uppercase; }
+    div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; font-weight: 900 !important; }
+    .stButton > button { background: linear-gradient(90deg, #FF512F, #F09819) !important; color: white !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,81,47,0.5); }
     div[data-testid="stFileUploader"] { background: #000000 !important; border-radius: 15px; padding: 15px; border: 3px dashed #00E5FF !important; }
-    div[data-testid="stFileUploader"] * { color: white !important; }
+    div[data-testid="stFileUploader"] * { color: white !important; font-weight: bold !important; }
     div[data-testid="stFileUploader"] section { background: #111111 !important; }
     .stDataFrame { background: white; border-radius: 15px; }
-    .stSuccess { background: #00C853 !important; color: white !important; border-radius: 10px; }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow & Line List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List & Equipment List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
-st.write("### 🔑 Enter API Key")
+st.write("### 🔑 **Enter API Key**")
 user_key = st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key = user_key or st.secrets.get("GEMINI_API_KEY", "")
 if api_key:
@@ -72,18 +69,19 @@ def parse_table(text):
 
 if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
+if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 
-# ============ 2 TABS ============
-tab_flow, tab_line = st.tabs(["🌊  FLOW", "📋  LINE LIST"])
+# ============ 3 TABS - SAB BOLD ============
+tab_flow, tab_line, tab_equip = st.tabs(["🌊  **FLOW**", "📋  **LINE LIST**", "⚙️  **EQUIPMENT LIST**"])
 
 # ---------- TAB 1 - FLOW ----------
 with tab_flow:
-    st.write("### 🌊 Upload P&ID For Flow")
+    st.write("### 🌊 **Upload P&ID For Flow**")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
     if flow_pid_file:
         st.success("✅ P&ID Received For Flow!")
 
-    if st.button("🚀 SHOW FLOW", use_container_width=True):
+    if st.button("🚀 **SHOW FLOW**", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not flow_pid_file:
@@ -113,17 +111,17 @@ with tab_flow:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
 
     if st.session_state.flow_text:
-        st.write("### 🌊 FLOW - From Start To End")
+        st.write("### 🌊 **FLOW - From Start To End**")
         st.info(st.session_state.flow_text)
 
 # ---------- TAB 2 - LINE LIST - LOCKED ----------
 with tab_line:
-    st.write("### 📋 STEP 1: Upload P&ID")
+    st.write("### 📋 **STEP 1: Upload P&ID**")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-    st.write("### 📄 STEP 2: Upload Process Data Sheet (Optional)")
+    st.write("### 📄 **STEP 2: Upload Process Data Sheet (Optional)**")
     datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
 
-    if st.button("⚡ Generate"):
+    if st.button("⚡ **Generate**"):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not pid_file:
@@ -155,14 +153,60 @@ with tab_line:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
 
     if st.session_state.result_text:
-        st.write("### 📋 RESULT - LINE LIST")
+        st.write("### 📋 **RESULT - LINE LIST**")
         df = parse_table(st.session_state.result_text)
         if df is not None:
             st.dataframe(df, use_container_width=True)
-            st.write(f"Total Lines: {len(df)}")
-            st.download_button("📥 DOWNLOAD EXCEL", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
+            st.write(f"**Total Lines: {len(df)}**")
+            st.download_button("📥 **DOWNLOAD EXCEL**", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
         else:
             st.write(st.session_state.result_text)
+
+# ---------- TAB 3 - EQUIPMENT LIST - NEW - SAME AS FLOW ----------
+with tab_equip:
+    st.write("### ⚙️ **Upload P&ID For Equipment List**")
+    equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
+    if equip_pid_file:
+        st.success("✅ P&ID Received For Equipment List!")
+
+    if st.button("⚙️ **SHOW EQUIPMENT LIST**", use_container_width=True):
+        if not api_key:
+            st.error("Please Enter API Key First")
+        elif not equip_pid_file:
+            st.warning("Please Upload P&ID In The Above Box First")
+        else:
+            with st.spinner("Extracting Equipment List..."):
+                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction, Capacity / Size, Remarks. List ALL equipment - Pump, Vessel, Tank, Heat Exchanger, Column, Compressor, Filter, etc. Do not miss any equipment shown in P&ID."
+                parts = [{"text": equip_prompt}]
+                b64, mime = compress_image(equip_pid_file)
+                parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.equip_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 Equipment List Found! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
+                    except:
+                        st.warning(f"{model} Timed Out, Trying Next...")
+                if not done:
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
+
+    if st.session_state.equip_text:
+        st.write("### ⚙️ **RESULT - EQUIPMENT LIST**")
+        df2 = parse_table(st.session_state.equip_text)
+        if df2 is not None:
+            st.dataframe(df2, use_container_width=True)
+            st.write(f"**Total Equipment: {len(df2)}**")
+            st.download_button("📥 **DOWNLOAD EQUIPMENT EXCEL**", data=df2.to_csv(index=False).encode(), file_name="Aditya_Equipment_List.csv", mime="text/csv")
+        else:
+            st.write(st.session_state.equip_text)
 
 st.markdown("---")
 st.markdown("<p style='text-align:center; color:white;'>Made with ❤️ by <b>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
