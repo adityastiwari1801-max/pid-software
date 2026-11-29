@@ -27,7 +27,7 @@ st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
 st.markdown("<p style='text-align:center; color:#FFD700; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List & Valve List Generator | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
-st.write("### 🔑 **Enter API Key**")
+st.write("### 🔑 Enter API Key")
 user_key = st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key = user_key or st.secrets.get("GEMINI_API_KEY", "")
 if api_key:
@@ -56,13 +56,18 @@ def compress_image(file):
         file.seek(0)
         return base64.b64encode(file.read()).decode(), file.type or "application/pdf"
 
+# ===== FIX - ** HATAO - CLEAN TABLE =====
+def clean_text(t):
+    if not isinstance(t, str): return t
+    return t.replace("**", "").replace("__", "").strip()
+
 def parse_table(text):
     lines = [l.strip() for l in text.split("\n") if l.strip().startswith("|")]
     if len(lines) < 3: return None
-    headers = [h.strip() for h in lines[0].strip("|").split("|")]
+    headers = [clean_text(h) for h in lines[0].strip("|").split("|")]
     rows = []
     for l in lines[2:]:
-        vals = [v.strip() for v in l.strip("|").split("|")]
+        vals = [clean_text(v) for v in l.strip("|").split("|")]
         if len(vals) == len(headers): rows.append(vals)
     if not rows: return None
     return pd.DataFrame(rows, columns=headers)
@@ -72,23 +77,22 @@ if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 if "valve_text" not in st.session_state: st.session_state.valve_text = ""
 
-# ============ 4 TABS - SAB BOLD ============
-tab_flow, tab_line, tab_equip, tab_valve = st.tabs(["🌊  **FLOW**", "📋  **LINE LIST**", "⚙️  **EQUIPMENT LIST**", "🔧  **VALVE LIST**"])
+tab_flow, tab_line, tab_equip, tab_valve = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST"])
 
-# ---------- TAB 1 - FLOW - LOCKED ----------
+# ---------- TAB 1 - FLOW ----------
 with tab_flow:
-    st.write("### 🌊 **Upload P&ID For Flow**")
+    st.write("### 🌊 Upload P&ID For Flow")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
     if flow_pid_file:
         st.success("✅ P&ID Received For Flow!")
-    if st.button("🚀 **SHOW FLOW**", use_container_width=True):
+    if st.button("🚀 SHOW FLOW", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not flow_pid_file:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Flow..."):
-                flow_prompt = "Look at this P&ID and explain step-by-step FLOW in simple English. Where does it start, which Equipment does it pass through, where does it end. Explain each equipment in a separate line."
+                flow_prompt = "Look at this P&ID and explain step-by-step FLOW in simple English. Do NOT use ** stars. Where does it start, which Equipment does it pass through, where does it end. Explain each equipment in a separate line."
                 parts = [{"text": flow_prompt}]
                 b64, mime = compress_image(flow_pid_file)
                 parts.append({"inline_data": {"mime_type": mime, "data": b64}})
@@ -99,7 +103,7 @@ with tab_flow:
                         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
                         r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
                         if r.status_code == 200:
-                            st.session_state.flow_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.session_state.flow_text = clean_text(r.json()["candidates"][0]["content"]["parts"][0]["text"])
                             st.success(f"🎉 Flow Found! Model: {model}")
                             done = True
                             break
@@ -110,23 +114,23 @@ with tab_flow:
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
     if st.session_state.flow_text:
-        st.write("### 🌊 **FLOW - From Start To End**")
+        st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ---------- TAB 2 - LINE LIST - LOCKED ----------
+# ---------- TAB 2 - LINE LIST ----------
 with tab_line:
-    st.write("### 📋 **STEP 1: Upload P&ID**")
+    st.write("### 📋 STEP 1: Upload P&ID")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-    st.write("### 📄 **STEP 2: Upload Process Data Sheet (Optional)**")
+    st.write("### 📄 STEP 2: Upload Process Data Sheet (Optional)")
     datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
-    if st.button("⚡ **Generate**"):
+    if st.button("⚡ Generate"):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not pid_file:
             st.warning("Please Upload P&ID First")
         else:
             with st.spinner("Generating..."):
-                prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. If no Data Sheet, write '-' in Pressure and Temperature."
+                prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. IMPORTANT: Do NOT use ** stars anywhere. Write plain text only. If no Data Sheet, write '-' in Pressure and Temperature."
                 parts = [{"text": prompt}]
                 for f in [pid_file, datasheet_file]:
                     if f:
@@ -150,34 +154,34 @@ with tab_line:
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
     if st.session_state.result_text:
-        st.write("### 📋 **RESULT - LINE LIST**")
+        st.write("### 📋 RESULT - LINE LIST")
         df = parse_table(st.session_state.result_text)
         if df is not None:
             st.dataframe(df, use_container_width=True)
-            st.write(f"**Total Lines: {len(df)}**")
-            st.download_button("📥 **DOWNLOAD EXCEL**", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
+            st.write(f"Total Lines: {len(df)}")
+            st.download_button("📥 DOWNLOAD EXCEL", data=df.to_csv(index=False).encode(), file_name="Aditya_Line_List.csv", mime="text/csv")
         else:
-            st.write(st.session_state.result_text)
+            st.write(clean_text(st.session_state.result_text))
 
-# ---------- TAB 3 - EQUIPMENT LIST - LOCKED ----------
+# ---------- TAB 3 - EQUIPMENT LIST ----------
 with tab_equip:
-    st.write("### ⚙️ **STEP 1: Upload P&ID**")
+    st.write("### ⚙️ STEP 1: Upload P&ID")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
     if equip_pid_file:
         st.success("✅ P&ID Received For Equipment List!")
-    st.write("### 📄 **STEP 2: Upload Equipment Data Sheet (Optional)**")
-    st.write("**For Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, MOC, Capacity & All Equipment Data**")
+    st.write("### 📄 STEP 2: Upload Equipment Data Sheet (Optional)")
+    st.write("For Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, MOC, Capacity & All Equipment Data")
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
     if equip_ds_file:
         st.success("✅ Equipment Data Sheet Received!")
-    if st.button("⚙️ **SHOW EQUIPMENT LIST**", use_container_width=True):
+    if st.button("⚙️ SHOW EQUIPMENT LIST", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not equip_pid_file:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Equipment List..."):
-                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL equipment - Pump, Vessel, Tank, Heat Exchanger, Column, Compressor, Filter, etc. Do not miss any equipment."
+                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. IMPORTANT: Do NOT use ** stars anywhere. Write plain text only. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL equipment."
                 parts = [{"text": equip_prompt}]
                 for f in [equip_pid_file, equip_ds_file]:
                     if f:
@@ -201,34 +205,34 @@ with tab_equip:
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
     if st.session_state.equip_text:
-        st.write("### ⚙️ **RESULT - EQUIPMENT LIST**")
+        st.write("### ⚙️ RESULT - EQUIPMENT LIST")
         df2 = parse_table(st.session_state.equip_text)
         if df2 is not None:
             st.dataframe(df2, use_container_width=True)
-            st.write(f"**Total Equipment: {len(df2)}**")
-            st.download_button("📥 **DOWNLOAD EQUIPMENT EXCEL**", data=df2.to_csv(index=False).encode(), file_name="Aditya_Equipment_List.csv", mime="text/csv")
+            st.write(f"Total Equipment: {len(df2)}")
+            st.download_button("📥 DOWNLOAD EQUIPMENT EXCEL", data=df2.to_csv(index=False).encode(), file_name="Aditya_Equipment_List.csv", mime="text/csv")
         else:
-            st.write(st.session_state.equip_text)
+            st.write(clean_text(st.session_state.equip_text))
 
-# ---------- TAB 4 - VALVE LIST - NEW - SAME AS EQUIPMENT ----------
+# ---------- TAB 4 - VALVE LIST ----------
 with tab_valve:
-    st.write("### 🔧 **STEP 1: Upload P&ID**")
+    st.write("### 🔧 STEP 1: Upload P&ID")
     valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
     if valve_pid_file:
         st.success("✅ P&ID Received For Valve List!")
-    st.write("### 📄 **STEP 2: Upload Valve Data Sheet (Optional)**")
-    st.write("**For Design Pressure, Design Temperature, Valve Type, Size, Rating, MOC & All Valve Data**")
+    st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional)")
+    st.write("For Design Pressure, Design Temperature, Valve Type, Size, Rating, MOC & All Valve Data")
     valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
     if valve_ds_file:
         st.success("✅ Valve Data Sheet Received!")
-    if st.button("🔧 **SHOW VALVE LIST**", use_container_width=True):
+    if st.button("🔧 SHOW VALVE LIST", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not valve_pid_file:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Valve List..."):
-                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control), Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL valves shown in P&ID. Do not miss any valve."
+                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control), Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. IMPORTANT: Do NOT use ** stars anywhere. Write plain text only. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. List ALL valves shown in P&ID."
                 parts = [{"text": valve_prompt}]
                 for f in [valve_pid_file, valve_ds_file]:
                     if f:
@@ -252,14 +256,14 @@ with tab_valve:
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
     if st.session_state.valve_text:
-        st.write("### 🔧 **RESULT - VALVE LIST**")
+        st.write("### 🔧 RESULT - VALVE LIST")
         df3 = parse_table(st.session_state.valve_text)
         if df3 is not None:
             st.dataframe(df3, use_container_width=True)
-            st.write(f"**Total Valves: {len(df3)}**")
-            st.download_button("📥 **DOWNLOAD VALVE EXCEL**", data=df3.to_csv(index=False).encode(), file_name="Aditya_Valve_List.csv", mime="text/csv")
+            st.write(f"Total Valves: {len(df3)}")
+            st.download_button("📥 DOWNLOAD VALVE EXCEL", data=df3.to_csv(index=False).encode(), file_name="Aditya_Valve_List.csv", mime="text/csv")
         else:
-            st.write(st.session_state.valve_text)
+            st.write(clean_text(st.session_state.valve_text))
 
 st.markdown("---")
 st.markdown("<p style='text-align:center; color:white;'>Made with ❤️ by <b>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
