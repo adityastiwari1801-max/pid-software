@@ -12,9 +12,12 @@ st.markdown("""
     h1 { color: white !important; text-align: center; font-size: 42px !important; text-shadow: 2px 2px 10px #00E5FF; }
     h3, h2 { color: #FFD700 !important; font-weight: 900 !important; }
     p, label { color: white !important; font-weight: bold !important; }
-    div[data-testid="stTabs"] button { background: #FF6B35 !important; color: white !important; font-size: 22px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 30px !important; text-transform: uppercase; }
+    /* TABS - REDDISH YELLOW */
+    div[data-testid="stTabs"] button { background: linear-gradient(90deg, #FF0000, #FFC300) !important; color: white !important; font-size: 22px !important; font-weight: 900 !important; border-radius: 12px !important; padding: 12px 30px !important; text-transform: uppercase; }
     div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00C9FF, #92FE9D) !important; color: black !important; font-weight: 900 !important; }
-    .stButton > button { background: linear-gradient(90deg, #FF512F, #F09819) !important; color: white !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,81,47,0.5); }
+    /* MAIN BUTTONS - REDDISH YELLOW */
+    .stButton > button { background: linear-gradient(90deg, #E60000, #FFD700) !important; color: black !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 15px !important; height: 55px !important; border: none !important; box-shadow: 0 5px 15px rgba(255,0,0,0.5); }
+    .stButton > button:hover { transform: scale(1.02); }
     div[data-testid="stFileUploader"] { background: #000000 !important; border-radius: 15px; padding: 15px; border: 3px dashed #00E5FF !important; }
     div[data-testid="stFileUploader"] * { color: white !important; font-weight: bold !important; }
     div[data-testid="stFileUploader"] section { background: #111111 !important; }
@@ -156,19 +159,17 @@ with tab_line:
         else:
             st.write(st.session_state.result_text)
 
-# ---------- TAB 3 - EQUIPMENT LIST - NEW 2 BOXES ----------
+# ---------- TAB 3 - EQUIPMENT LIST - LOCKED ----------
 with tab_equip:
     st.write("### ⚙️ **STEP 1: Upload P&ID**")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
     if equip_pid_file:
         st.success("✅ P&ID Received For Equipment List!")
-
     st.write("### 📄 **STEP 2: Upload Equipment Data Sheet (Optional)**")
     st.write("**For Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, MOC, Capacity & All Equipment Data**")
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
     if equip_ds_file:
         st.success("✅ Equipment Data Sheet Received!")
-
     if st.button("⚙️ **SHOW EQUIPMENT LIST**", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -199,7 +200,6 @@ with tab_equip:
                         st.warning(f"{model} Timed Out, Trying Next...")
                 if not done:
                     st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
-
     if st.session_state.equip_text:
         st.write("### ⚙️ **RESULT - EQUIPMENT LIST**")
         df2 = parse_table(st.session_state.equip_text)
