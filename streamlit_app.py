@@ -5,57 +5,45 @@ from PIL import Image
 
 st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
 
-# ===== NEW PREMIUM BLACK UI =====
+# ===== BLACK UI - BIG TITLE - NOT CUT =====
 st.markdown("""
 <style>
-    /* FULL BLACK BACKGROUND */
     .stApp { background: #000000 !important; }
     .main { background: #000000 !important; }
     [data-testid="stHeader"] { background: #000000 !important; }
-    [data-testid="stSidebar"] { background: #0A0A0A !important; border-right: 1px solid #222222; }
+    .block-container { padding-top: 35px !important; }
 
-    /* TITLE */
-    h1 { color: white !important; text-align: center; font-size: 48px !important; font-weight: 900 !important; letter-spacing: 1px; text-shadow: 0 0 20px #00E5FF, 0 0 40px #00E5FF; margin-bottom: 0px !important; }
-    h2, h3 { color: #FFD700 !important; font-weight: 900 !important; letter-spacing: 0.5px; }
+    /* TITLE - WAPAS BADA - 44 - KATEGA NAHI */
+    h1 { color: white !important; text-align: center !important; font-size: 44px !important; font-weight: 900 !important; line-height: 1.3 !important; margin-top: 15px !important; margin-bottom: 8px !important; padding-top: 10px !important; text-shadow: none !important; white-space: normal !important; }
+    h2, h3 { color: #FFD700 !important; font-weight: 900 !important; }
     p, label, span { color: #E8E8E8 !important; font-weight: 600 !important; }
-
-    /* TOP GOLD LINE */
     hr { border: 1px solid #222222 !important; }
 
-    /* TABS - PREMIUM */
     div[data-testid="stTabs"] { background: #0A0A0A !important; padding: 12px !important; border-radius: 18px !important; border: 1px solid #222222 !important; }
     div[data-testid="stTabs"] button { background: #111111 !important; color: #CCCCCC !important; font-size: 17px !important; font-weight: 800 !important; border-radius: 12px !important; padding: 12px 16px !important; text-transform: uppercase; border: 1px solid #222222 !important; }
     div[data-testid="stTabs"] button:hover { background: #1A1A1A !important; color: white !important; border-color: #00E5FF !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] { background: linear-gradient(90deg, #00E5FF, #00FF88) !important; color: black !important; font-weight: 900 !important; border: none !important; box-shadow: 0 0 20px rgba(0,229,255,0.6); }
+    div[data-testid="stTabs"] button[aria-selected="true"] { background: #B8E8FF !important; color: black !important; font-weight: 900 !important; border: none !important; }
 
-    /* MAIN BUTTON - RED TO GOLD GLOW */
-    .stButton > button { background: linear-gradient(90deg, #FF0000, #FF6A00, #FFD700) !important; color: black !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: none !important; box-shadow: 0 8px 25px rgba(255,0,0,0.45); letter-spacing: 0.5px; }
-    .stButton > button:hover { transform: scale(1.01); box-shadow: 0 10px 30px rgba(255,215,0,0.5); }
+    /* BUTTONS - LIGHT COLOR - ORANGE NAHI */
+    .stButton > button { background: linear-gradient(90deg, #E0F7FF, #B8E8FF, #A0D8FF) !important; color: black !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: none !important; box-shadow: 0 4px 15px rgba(184,232,255,0.3) !important; }
+    .stButton > button:hover { background: linear-gradient(90deg, #FFFFFF, #D6F0FF) !important; transform: scale(1.01); }
 
-    /* INPUT BOX */
     input[type="password"], input[type="text"] { background: #111111 !important; color: white !important; border: 1px solid #333333 !important; border-radius: 12px !important; }
 
-    /* UPLOADER - BLACK + NEON BORDER */
-    div[data-testid="stFileUploader"] { background: #0A0A0A !important; border-radius: 18px !important; padding: 16px !important; border: 2px dashed #00E5FF !important; box-shadow: 0 0 15px rgba(0,229,255,0.15); }
+    div[data-testid="stFileUploader"] { background: #0A0A0A !important; border-radius: 18px !important; padding: 16px !important; border: 2px dashed #00E5FF !important; }
     div[data-testid="stFileUploader"] * { color: white !important; font-weight: 700 !important; }
     div[data-testid="stFileUploader"] section { background: #111111 !important; border-radius: 12px !important; }
-    div[data-testid="stFileUploader"] button { background: #00E5FF !important; color: black !important; border-radius: 10px !important; font-weight: 900 !important; }
+    div[data-testid="stFileUploader"] button { background: #B8E8FF !important; color: black !important; border-radius: 10px !important; font-weight: 900 !important; }
 
-    /* TABLE */
     .stDataFrame { background: white; border-radius: 16px; overflow: hidden; border: 1px solid #222222; }
-
-    /* SUCCESS / INFO / WARNING - DARK */
     div[data-testid="stAlert"] { background: #111111 !important; border: 1px solid #333333 !important; border-radius: 14px !important; }
     div[data-testid="stAlert"] * { color: white !important; }
-
-    /* DOWNLOAD BUTTON */
-    div[data-testid="stDownloadButton"] > button { background: #00FF88 !important; color: black !important; font-weight: 900 !important; border-radius: 12px !important; }
+    div[data-testid="stDownloadButton"] > button { background: #B8E8FF !important; color: black !important; font-weight: 900 !important; border-radius: 12px !important; }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("<h1>🏭 PID SOFTWARE - ADITYA 🔥</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700 !important; font-size:20px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & ISO Checking | Made for Engineers</b></p>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#888888 !important; font-size:14px;'>⚫ PREMIUM BLACK EDITION ⚫</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:19px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & ISO Checking | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
 st.write("### 🔑 Enter API Key")
@@ -110,7 +98,6 @@ if "iso_text" not in st.session_state: st.session_state.iso_text = ""
 
 tab_flow, tab_line, tab_equip, tab_valve, tab_iso = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING"])
 
-# ---------- TAB 1 - FLOW - LOCKED ----------
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
@@ -148,7 +135,6 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ---------- TAB 2 - LINE LIST - LOCKED ----------
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
@@ -194,7 +180,6 @@ with tab_line:
         else:
             st.write(clean_text(st.session_state.result_text))
 
-# ---------- TAB 3 - EQUIPMENT LIST - LOCKED ----------
 with tab_equip:
     st.write("### ⚙️ STEP 1: Upload P&ID")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
@@ -245,7 +230,6 @@ with tab_equip:
         else:
             st.write(clean_text(st.session_state.equip_text))
 
-# ---------- TAB 4 - VALVE LIST - LOCKED ----------
 with tab_valve:
     st.write("### 🔧 STEP 1: Upload P&ID")
     valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
@@ -296,7 +280,6 @@ with tab_valve:
         else:
             st.write(clean_text(st.session_state.valve_text))
 
-# ---------- TAB 5 - ISO CHECKING - LOCKED - 4 BOXES ----------
 with tab_iso:
     st.write("### 📐 STEP 1: Upload P&ID")
     iso_pid_file = st.file_uploader("Insert P&ID Here", type=["jpg","png","jpeg","pdf"], key="iso_pid")
@@ -360,4 +343,4 @@ with tab_iso:
             st.write(clean_text(st.session_state.iso_text))
 
 st.markdown("---")
-st.markdown("<p style='text-align:center; color:#888888;'>Made with ❤️ by <b style='color:white;'>ADITYA</b> | PID SOFTWARE | PREMIUM BLACK EDITION</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#888888;'>Made with ❤️ by <b style='color:white;'>ADITYA</b> | PID SOFTWARE</p>", unsafe_allow_html=True)
