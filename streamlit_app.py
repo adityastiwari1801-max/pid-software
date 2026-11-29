@@ -5,57 +5,44 @@ from PIL import Image
 
 st.set_page_config(page_title="Piping Document Software - Aditya", layout="wide", page_icon="🏭")
 
-# ===== BLACK BG - SAB BUTTON WHITE =====
 st.markdown("""
 <style>
     .stApp { background: #000000 !important; }
     .main { background: #000000 !important; }
     [data-testid="stHeader"] { background: #000000 !important; }
     .block-container { padding-top: 35px !important; max-width: 100% !important; }
-
     h1 { color: white !important; text-align: center !important; font-size: 40px !important; font-weight: 900 !important; line-height: 1.3 !important; margin-top: 15px !important; margin-bottom: 8px !important; padding: 10px 5px !important; white-space: normal !important; word-break: break-word !important; }
     h2, h3 { color: #FFD700 !important; font-weight: 900 !important; }
     p, label, span { color: #FFFFFF !important; font-weight: 600 !important; }
     hr { border: 1px solid #222222 !important; }
-
     div[data-testid="stTabs"] { background: #0A0A0A !important; padding: 12px !important; border-radius: 18px !important; border: 1px solid #222222 !important; }
     div[data-testid="stTabs"] button { background: #111111 !important; color: #CCCCCC !important; font-size: 17px !important; font-weight: 800 !important; border-radius: 12px !important; padding: 12px 16px !important; text-transform: uppercase; border: 1px solid #222222 !important; }
     div[data-testid="stTabs"] button:hover { background: #1A1A1A !important; color: white !important; border-color: #00E5FF !important; }
     div[data-testid="stTabs"] button[aria-selected="true"] { background: #FFFFFF !important; color: black !important; font-weight: 900 !important; border: none !important; }
     div[data-testid="stTabs"] button[aria-selected="true"] * { color: black !important; }
-
     .stButton > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: 2px solid #FFFFFF !important; box-shadow: 0 0 15px rgba(255,255,255,0.35) !important; white-space: normal !important; }
     .stButton > button * { color: #000000 !important; font-weight: 900 !important; }
     .stButton > button p { color: #000000 !important; }
     .stButton > button span { color: #000000 !important; }
     .stButton > button:hover { background: #FFFFFF !important; background-color: #FFFFFF !important; }
     .stButton > button:hover * { color: #000000 !important; }
-    .stButton > button:active { background: #FFFFFF !important; }
-    .stButton > button:focus { background: #FFFFFF !important; }
-
     div[data-testid="stDownloadButton"] > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-weight: 900 !important; border-radius: 12px !important; border: 2px solid #FFFFFF !important; }
     div[data-testid="stDownloadButton"] > button * { color: #000000 !important; }
-
     div[data-testid="stFileUploader"] button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; border-radius: 10px !important; font-weight: 900 !important; border: none !important; }
     div[data-testid="stFileUploader"] button * { color: #000000 !important; }
-
     input[type="password"], input[type="text"] { background: #111111 !important; color: white !important; border: 1px solid #333333 !important; border-radius: 12px !important; }
-
     div[data-testid="stFileUploader"] { background: #0A0A0A !important; border-radius: 18px !important; padding: 16px !important; border: 2px dashed #00E5FF !important; }
     div[data-testid="stFileUploader"] * { color: white !important; font-weight: 700 !important; }
     div[data-testid="stFileUploader"] section { background: #111111 !important; border-radius: 12px !important; }
     div[data-testid="stFileUploader"] section button { background: #FFFFFF !important; color: #000000 !important; }
     div[data-testid="stFileUploader"] section button * { color: #000000 !important; }
-
     .stDataFrame { background: white; border-radius: 16px; overflow: hidden; border: 1px solid #222222; }
     .stDataFrame * { color: black !important; }
-
     div[data-testid="stAlert"] { background: #111111 !important; border: 1px solid #333333 !important; border-radius: 14px !important; }
     div[data-testid="stAlert"] * { color: white !important; }
 </style>
 """, unsafe_allow_html=True)
 
-# ===== NEW TITLE - BOLD + HIGHLIGHT - NO FIRE =====
 st.markdown("""
 <h1 style="text-align:center; font-size:42px; font-weight:900; line-height:1.2; color:white;">
 🏭 PIPING DOCUMENT<br>SOFTWARE
@@ -63,7 +50,7 @@ st.markdown("""
 <span style="background:#FFD700; color:#000000; padding:6px 22px; border-radius:12px; font-size:38px; font-weight:900; display:inline-block; margin-top:10px; box-shadow:0 0 20px rgba(255,215,0,0.6);">BY ADITYA</span>
 </h1>
 """, unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:19px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List & ISO Checking | Made for Engineers</b></p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#FFD700; font-size:19px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List, ISO Checking & Instrument List | Made for Engineers</b></p>", unsafe_allow_html=True)
 st.markdown("---")
 
 st.write("### 🔑 Enter API Key")
@@ -115,8 +102,9 @@ if "flow_text" not in st.session_state: st.session_state.flow_text = ""
 if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 if "valve_text" not in st.session_state: st.session_state.valve_text = ""
 if "iso_text" not in st.session_state: st.session_state.iso_text = ""
+if "inst_text" not in st.session_state: st.session_state.inst_text = ""
 
-tab_flow, tab_line, tab_equip, tab_valve, tab_iso = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING"])
+tab_flow, tab_line, tab_equip, tab_valve, tab_iso, tab_inst = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING", "🎛️  INSTRUMENT LIST"])
 
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
@@ -361,6 +349,57 @@ with tab_iso:
             st.download_button("📥 DOWNLOAD ISO CHECKING EXCEL", data=df4.to_csv(index=False).encode(), file_name="Aditya_ISO_Checking.csv", mime="text/csv")
         else:
             st.write(clean_text(st.session_state.iso_text))
+
+# ---------- TAB 6 - INSTRUMENT LIST - NEW LAST ----------
+with tab_inst:
+    st.write("### 🎛️ STEP 1: Upload P&ID")
+    inst_pid_file = st.file_uploader("Insert P&ID Here For Instrument List", type=["jpg","png","jpeg","pdf"], key="inst_pid")
+    if inst_pid_file:
+        st.success("✅ P&ID Received For Instrument List!")
+    st.write("### 📄 STEP 2: Upload Instrument Data Sheet (Optional)")
+    st.write("For Range, Set Point, Accuracy, MOC, Power Supply & All Instrument Data")
+    inst_ds_file = st.file_uploader("Upload Instrument Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="inst_ds")
+    if inst_ds_file:
+        st.success("✅ Instrument Data Sheet Received!")
+    if st.button("🎛️ SHOW INSTRUMENT LIST", use_container_width=True):
+        if not api_key:
+            st.error("Please Enter API Key First")
+        elif not inst_pid_file:
+            st.warning("Please Upload P&ID In The Above Box First")
+        else:
+            with st.spinner("Extracting Instrument List..."):
+                inst_prompt = "Extract complete INSTRUMENT LIST from this P&ID + Instrument Data Sheet in a MARKDOWN TABLE with columns: Sr No, Instrument Tag No, Instrument Type (Pressure Transmitter, Temperature Transmitter, Flow Transmitter, Level Transmitter, Pressure Gauge, Temperature Gauge, Control Valve, Safety Valve, Switch, Indicator), Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent / guess any Instrument Tag. Only copy EXACT tag as written in P&ID like PT-101, TT-102, FT-103, LT-104, PIC-105. If tag is not clearly visible, write Not Visible. Use Instrument Data Sheet for Range, Set Point and all data. If no Data Sheet, take values from P&ID or write '-'."
+                parts = [{"text": inst_prompt}]
+                for f in [inst_pid_file, inst_ds_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.inst_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 Instrument List Found! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
+                    except:
+                        st.warning(f"{model} Timed Out, Trying Next...")
+                if not done:
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
+    if st.session_state.inst_text:
+        st.write("### 🎛️ RESULT - INSTRUMENT LIST")
+        df5 = parse_table(st.session_state.inst_text)
+        if df5 is not None:
+            st.dataframe(df5, use_container_width=True)
+            st.write(f"Total Instruments: {len(df5)}")
+            st.download_button("📥 DOWNLOAD INSTRUMENT EXCEL", data=df5.to_csv(index=False).encode(), file_name="Aditya_Instrument_List.csv", mime="text/csv")
+        else:
+            st.write(clean_text(st.session_state.inst_text))
 
 st.markdown("---")
 st.markdown("<p style='text-align:center; color:#888888;'>Made with ❤️ by <b style='color:white;'>ADITYA</b> | PIPING DOCUMENT SOFTWARE</p>", unsafe_allow_html=True)
