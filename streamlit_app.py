@@ -5,7 +5,7 @@ from PIL import Image
 
 st.set_page_config(page_title="PID Software - Aditya", layout="wide", page_icon="🏭")
 
-# ===== BLACK UI - ANDAR KA TEXT BLACK FIX =====
+# ===== BLACK BG - SAB BUTTON WHITE =====
 st.markdown("""
 <style>
     .stApp { background: #000000 !important; }
@@ -13,32 +13,33 @@ st.markdown("""
     [data-testid="stHeader"] { background: #000000 !important; }
     .block-container { padding-top: 35px !important; max-width: 100% !important; }
 
-    /* TITLE - PURA DIKHEGA */
     h1 { color: white !important; text-align: center !important; font-size: 40px !important; font-weight: 900 !important; line-height: 1.3 !important; margin-top: 15px !important; margin-bottom: 8px !important; padding: 10px 5px !important; white-space: normal !important; word-break: break-word !important; }
     h2, h3 { color: #FFD700 !important; font-weight: 900 !important; }
-    p, label, span { color: #E8E8E8 !important; font-weight: 600 !important; }
+    p, label, span { color: #FFFFFF !important; font-weight: 600 !important; }
     hr { border: 1px solid #222222 !important; }
 
     div[data-testid="stTabs"] { background: #0A0A0A !important; padding: 12px !important; border-radius: 18px !important; border: 1px solid #222222 !important; }
     div[data-testid="stTabs"] button { background: #111111 !important; color: #CCCCCC !important; font-size: 17px !important; font-weight: 800 !important; border-radius: 12px !important; padding: 12px 16px !important; text-transform: uppercase; border: 1px solid #222222 !important; }
     div[data-testid="stTabs"] button:hover { background: #1A1A1A !important; color: white !important; border-color: #00E5FF !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] { background: #B8E8FF !important; color: black !important; font-weight: 900 !important; border: none !important; }
+    div[data-testid="stTabs"] button[aria-selected="true"] { background: #FFFFFF !important; color: black !important; font-weight: 900 !important; border: none !important; }
     div[data-testid="stTabs"] button[aria-selected="true"] * { color: black !important; }
 
-    /* BUTTON - ANDAR KA TEXT BLACK - YEHI FIX HAI */
-    .stButton > button { background: linear-gradient(90deg, #E0F7FF, #B8E8FF, #A0D8FF) !important; color: #000000 !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: none !important; box-shadow: 0 4px 15px rgba(184,232,255,0.3) !important; white-space: normal !important; }
+    /* SAB MAIN BUTTON - PURE WHITE + BLACK TEXT */
+    .stButton > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: 2px solid #FFFFFF !important; box-shadow: 0 0 15px rgba(255,255,255,0.35) !important; white-space: normal !important; }
     .stButton > button * { color: #000000 !important; font-weight: 900 !important; }
     .stButton > button p { color: #000000 !important; }
     .stButton > button span { color: #000000 !important; }
-    .stButton > button:hover { background: #FFFFFF !important; }
+    .stButton > button:hover { background: #FFFFFF !important; background-color: #FFFFFF !important; }
     .stButton > button:hover * { color: #000000 !important; }
+    .stButton > button:active { background: #FFFFFF !important; }
+    .stButton > button:focus { background: #FFFFFF !important; }
 
-    /* DOWNLOAD BUTTON - ANDAR BLACK */
-    div[data-testid="stDownloadButton"] > button { background: #B8E8FF !important; color: #000000 !important; font-weight: 900 !important; border-radius: 12px !important; }
+    /* DOWNLOAD BUTTON - WHITE */
+    div[data-testid="stDownloadButton"] > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-weight: 900 !important; border-radius: 12px !important; border: 2px solid #FFFFFF !important; }
     div[data-testid="stDownloadButton"] > button * { color: #000000 !important; }
 
-    /* FILE UPLOADER BUTTON - ANDAR BLACK */
-    div[data-testid="stFileUploader"] button { background: #B8E8FF !important; color: #000000 !important; border-radius: 10px !important; font-weight: 900 !important; }
+    /* UPLOAD BUTTON - WHITE - YE BHI */
+    div[data-testid="stFileUploader"] button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; border-radius: 10px !important; font-weight: 900 !important; border: none !important; }
     div[data-testid="stFileUploader"] button * { color: #000000 !important; }
 
     input[type="password"], input[type="text"] { background: #111111 !important; color: white !important; border: 1px solid #333333 !important; border-radius: 12px !important; }
@@ -46,8 +47,10 @@ st.markdown("""
     div[data-testid="stFileUploader"] { background: #0A0A0A !important; border-radius: 18px !important; padding: 16px !important; border: 2px dashed #00E5FF !important; }
     div[data-testid="stFileUploader"] * { color: white !important; font-weight: 700 !important; }
     div[data-testid="stFileUploader"] section { background: #111111 !important; border-radius: 12px !important; }
+    /* Uploader ke andar ka UPLOAD button phir se WHITE - upar wala rule override na ho isliye dobara */
+    div[data-testid="stFileUploader"] section button { background: #FFFFFF !important; color: #000000 !important; }
+    div[data-testid="stFileUploader"] section button * { color: #000000 !important; }
 
-    /* TABLE - ANDAR KA TEXT BLACK - WHITE BACKGROUND PE */
     .stDataFrame { background: white; border-radius: 16px; overflow: hidden; border: 1px solid #222222; }
     .stDataFrame * { color: black !important; }
 
