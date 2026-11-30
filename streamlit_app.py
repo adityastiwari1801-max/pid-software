@@ -108,9 +108,15 @@ tab_flow, tab_line, tab_equip, tab_valve, tab_iso, tab_inst = st.tabs(["🌊  FL
 
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
+    st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Flow Nahi Aayega")
     flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
     if flow_pid_file:
         st.success("✅ P&ID Received For Flow!")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    flow_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="flow_additional", accept_multiple_files=True)
+    if flow_additional:
+        st.success(f"✅ {len(flow_additional)} Additional P&ID Received! Har P&ID Ka Flow Alag-Alag Aayega.")
     if st.button("🚀 SHOW FLOW", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -118,10 +124,14 @@ with tab_flow:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Flow..."):
-                flow_prompt = "Look at this P&ID and explain step-by-step FLOW in simple English. Do NOT use ** stars. Where does it start, which Equipment does it pass through, where does it end."
+                flow_prompt = "Look at these P&ID images and explain step-by-step FLOW in simple English. Do NOT use ** stars. If there are multiple P&IDs, give SEPARATE FLOW for each - Like P&ID 1 ka Flow, P&ID 2 ka Flow, P&ID 3 ka Flow. Do NOT mix them. Where does it start, which Equipment does it pass through, where does it end."
                 parts = [{"text": flow_prompt}]
                 b64, mime = compress_image(flow_pid_file)
                 parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if flow_additional:
+                    for f in flow_additional:
+                        b642, mime2 = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime2, "data": b642}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
                 done = False
                 for model in models:
@@ -143,22 +153,53 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
+# ===== LINE LIST - UPDATED WITH MASS CALCULATION FORMULA =====
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
+    st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Line List Nahi Aayega")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-    st.write("### 📄 STEP 2: Upload Process Data Sheet (Optional)")
-    datasheet_file = st.file_uploader("Upload Process Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
+    st.write("### 📄 STEP 2: Upload Mass Calculation Data Sheet")
+    st.write("Isse Mass Flow, Fluid, Operating Pressure / Temp lega. Jo nahi hoga wo Formula se Calculate karega.")
+    st.write("📸 Please Provide Clear HD Image")
+    datasheet_file = st.file_uploader("Upload Mass Calculation Data Sheet", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
+    if datasheet_file:
+        st.success("✅ Mass Calculation Data Sheet Received!")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    line_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="line_additional", accept_multiple_files=True)
+    if line_additional:
+        st.success(f"✅ {len(line_additional)} Additional P&ID Received!")
     if st.button("⚡ Generate"):
         if not api_key:
             st.error("Please Enter API Key First")
         elif not pid_file:
             st.warning("Please Upload P&ID First")
         else:
-            with st.spinner("Generating..."):
-                prompt = "Extract complete Line List from this P&ID in a MARKDOWN TABLE with 15 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks. IMPORTANT: Do NOT use ** stars anywhere. Write plain text only. If no Data Sheet, write '-' in Pressure and Temperature."
+            with st.spinner("Generating Line List with Mass Calculation..."):
+                prompt = """You are a Piping Engineer. Extract complete Line List from P&ID + Mass Calculation Data Sheet in MARKDOWN TABLE with 16 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
+
+                IMPORTANT - MASS CALCULATION FORMULA - DO NOT WRITE '-' :
+                1. Do NOT use ** stars. Plain text only.
+                2. FIRST read Mass Calculation Data Sheet. Take Mass Flow (kg/hr), Fluid Name, Operating Pressure, Operating Temperature from it.
+                3. IF Pressure / Temp / Line Size is MISSING, DO NOT write '-'. CALCULATE with this formula and write in Remarks how you calculated:
+                   - Density (rho): Water / CWS = 1000, Toluene = 867, Benzoic Acid = 1270, Steam = 5 to 10 as per pressure, Air / Gas = 1.2 kg/m3. If unknown use 1000.
+                   - Volumetric Flow Q (m3/s) = Mass Flow (kg/hr) / (rho x 3600)
+                   - Velocity V: Liquid = 1.5 m/s, Steam / Vapour = 20 m/s, Gas = 15 m/s, Gravity / Drain = 0.8 m/s
+                   - Diameter D (m) = sqrt(4 x Q / (3.14 x V)). Convert to inch. Select NEAREST Standard NPS: 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10 inch.
+                   - Design Pressure = Operating Pressure x 1.1 + 2 bar. If Operating missing, take 10 bar as base.
+                   - Design Temperature = Operating Temperature + 20 Deg C. If Operating Temp missing, take 150 Deg C as base.
+                   - Hydrotest Pressure = 1.5 x Design Pressure.
+                4. In Remarks column write: 'Taken from Mass Sheet' OR 'Calculated from Mass Flow 5000 kg/hr, Velocity 1.5 m/s' - so Manager knows source.
+                5. If multiple P&IDs, give SEPARATE Line List for each. Do NOT mix.
+                6. Do NOT invent Line Number. Only copy exact Line Number from P&ID.
+                """
                 parts = [{"text": prompt}]
                 for f in [pid_file, datasheet_file]:
                     if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if line_additional:
+                    for f in line_additional:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
                 models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
@@ -190,14 +231,21 @@ with tab_line:
 
 with tab_equip:
     st.write("### ⚙️ STEP 1: Upload P&ID")
+    st.write("📸 Please Provide Clear HD Image")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
     if equip_pid_file:
         st.success("✅ P&ID Received For Equipment List!")
     st.write("### 📄 STEP 2: Upload Equipment Data Sheet (Optional)")
     st.write("For Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, MOC, Capacity & All Equipment Data")
+    st.write("📸 Please Provide Clear HD Image")
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
     if equip_ds_file:
         st.success("✅ Equipment Data Sheet Received!")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    equip_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="equip_additional", accept_multiple_files=True)
+    if equip_additional:
+        st.success(f"✅ {len(equip_additional)} Additional P&ID Received!")
     if st.button("⚙️ SHOW EQUIPMENT LIST", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -205,10 +253,14 @@ with tab_equip:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Equipment List..."):
-                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent tags. Only copy exact tag as written. If not visible write Not Visible. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'."
+                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent tags. Only copy exact tag as written. If not visible write Not Visible. Use Equipment Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. If there are multiple P&IDs, give SEPARATE List for each P&ID - Do NOT mix."
                 parts = [{"text": equip_prompt}]
                 for f in [equip_pid_file, equip_ds_file]:
                     if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if equip_additional:
+                    for f in equip_additional:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
@@ -240,14 +292,21 @@ with tab_equip:
 
 with tab_valve:
     st.write("### 🔧 STEP 1: Upload P&ID")
+    st.write("📸 Please Provide Clear HD Image")
     valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
     if valve_pid_file:
         st.success("✅ P&ID Received For Valve List!")
     st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional)")
     st.write("For Design Pressure, Design Temperature, Valve Type, Size, Rating, MOC & All Valve Data")
+    st.write("📸 Please Provide Clear HD Image")
     valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
     if valve_ds_file:
         st.success("✅ Valve Data Sheet Received!")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    valve_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="valve_additional", accept_multiple_files=True)
+    if valve_additional:
+        st.success(f"✅ {len(valve_additional)} Additional P&ID Received!")
     if st.button("🔧 SHOW VALVE LIST", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -255,10 +314,14 @@ with tab_valve:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Valve List..."):
-                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type (Gate, Globe, Ball, Check, Butterfly, Control), Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent / guess any Valve Tag. Only copy EXACT tag as written in P&ID. If tag is not clearly visible, write Not Visible. Do NOT create tags like V-011-U, V-TCV011-U. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'."
+                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent / guess any Valve Tag. Only copy EXACT tag as written in P&ID. If tag is not clearly visible, write Not Visible. Do NOT create tags like V-011-U, V-TCV011-U. IMPORTANT - GD MAT LIKHNA: GD / Gland Drain / Any GD related item ko Valve List me MAT DALO, usko SKIP karo. SIRF Universal Valve Tags lo: BV - Ball Valve, GV - Gate Valve, GLV - Globe Valve, BFV - Butterfly Valve, CV - Control Valve, CHV - Check Valve / NRV, PLV - Plug Valve, NDV - Needle Valve. SPECIALIZED ITEM: PSV - Pressure Safety Valve aur PCV - Pressure Control Valve ko bhi lo, par uske Remarks me likho 'Specialized Item Hai'. Use Valve Data Sheet for Design Pressure, Design Temperature and all data. If no Data Sheet, take values from P&ID or write '-'. If there are multiple P&IDs, give SEPARATE List for each P&ID - Do NOT mix."
                 parts = [{"text": valve_prompt}]
                 for f in [valve_pid_file, valve_ds_file]:
                     if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if valve_additional:
+                    for f in valve_additional:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
@@ -290,21 +353,30 @@ with tab_valve:
 
 with tab_iso:
     st.write("### 📐 STEP 1: Upload P&ID")
+    st.write("📸 Please Provide Clear HD Image")
     iso_pid_file = st.file_uploader("Insert P&ID Here", type=["jpg","png","jpeg","pdf"], key="iso_pid")
     if iso_pid_file:
         st.success("✅ P&ID Received!")
     st.write("### 📐 STEP 2: Upload Isometric Drawing")
     st.write("For Checking - Line Number, Size, Valve, Flow Direction, From-To Equipment")
+    st.write("📸 Please Provide Clear HD Image")
     iso_drawing_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="iso_drawing")
     if iso_drawing_file:
         st.success("✅ Isometric Drawing Received!")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 ISO / P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    iso_additional = st.file_uploader("Add Additional ISO / P&ID Images Here - ISO 2, ISO 3", type=["jpg","png","jpeg","pdf"], key="iso_additional", accept_multiple_files=True)
+    if iso_additional:
+        st.success(f"✅ {len(iso_additional)} Additional Images Received!")
     st.write("### 📋 STEP 3: Upload Line List (Optional)")
     st.write("For Confirming Line Number, Line Size, From-To, Design Pressure / Temperature")
+    st.write("📸 Please Provide Clear HD Image")
     iso_line_file = st.file_uploader("Insert Line List Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_line")
     if iso_line_file:
         st.success("✅ Line List Received!")
     st.write("### 🔧 STEP 4: Upload Valve List (Optional)")
     st.write("For Confirming Valve Tag, Valve Type, Valve Size, Rating - Missing / Extra Valve Check")
+    st.write("📸 Please Provide Clear HD Image")
     iso_valve_file = st.file_uploader("Insert Valve List Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_valve")
     if iso_valve_file:
         st.success("✅ Valve List Received!")
@@ -317,10 +389,14 @@ with tab_iso:
             st.warning("Please Upload Isometric Drawing In STEP 2 First")
         else:
             with st.spinner("Checking ISO vs P&ID + Line List + Valve List... Please Wait..."):
-                iso_prompt = "You are a Piping Checker. FIRST image is P&ID, SECOND image is Isometric Drawing, THIRD image/file is Line List (if given), FOURTH image/file is Valve List (if given). Compare all and give ISO CHECKING REPORT in a MARKDOWN TABLE with columns: Sr No, Line Number, Check Point (Line Size, From-To Equipment, Valve, Flow Direction, Flange / Fitting), As Per P&ID / Line List / Valve List, As Per Isometric, Status (OK / MISMATCH / MISSING), Remarks / Action Required. IMPORTANT: Do NOT use ** stars. Do NOT invent data. Only compare what is clearly visible. If not visible, write Not Visible. Check carefully: 1. Line Number same hai ya nahi - Use Line List to confirm, 2. Line Size same hai ya nahi - Use Line List to confirm, 3. Valve same hai ya Iso me missing / extra hai - Use Valve List to confirm, 4. Flow Direction sahi hai ya ulta hai, 5. From-To Equipment same hai ya nahi. At end give Summary: Total Checks, Total OK, Total MISMATCH, Total MISSING."
+                iso_prompt = "You are a Piping Checker. FIRST image is P&ID, SECOND image is Isometric Drawing, THIRD image/file is Line List (if given), FOURTH image/file is Valve List (if given). Compare all and give ISO CHECKING REPORT in a MARKDOWN TABLE with columns: Sr No, Line Number, Check Point (Line Size, From-To Equipment, Valve, Flow Direction, Flange / Fitting), As Per P&ID / Line List / Valve List, As Per Isometric, Status (OK / MISMATCH / MISSING), Remarks / Action Required. IMPORTANT: Do NOT use ** stars. Do NOT invent data. Only compare what is clearly visible. If not visible, write Not Visible. If data is missing, write '-' - Do NOT invent. Check carefully: 1. Line Number same hai ya nahi - Use Line List to confirm, 2. Line Size same hai ya nahi - Use Line List to confirm, 3. Valve same hai ya Iso me missing / extra hai - Use Valve List to confirm, 4. Flow Direction sahi hai ya ulta hai, 5. From-To Equipment same hai ya nahi. IMPORTANT - GD MAT LIKHNA: GD ko Valve mat samajhna, usko SKIP karo. If there are multiple P&IDs / ISOs, give SEPARATE Report for each - P&ID 1 ka ISO Check alag, P&ID 2 ka ISO Check alag. Do NOT mix. At end give Summary: Total Checks, Total OK, Total MISMATCH, Total MISSING."
                 parts = [{"text": iso_prompt}]
                 for f in [iso_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
                     if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if iso_additional:
+                    for f in iso_additional:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
@@ -350,17 +426,23 @@ with tab_iso:
         else:
             st.write(clean_text(st.session_state.iso_text))
 
-# ---------- TAB 6 - INSTRUMENT LIST - NEW LAST ----------
 with tab_inst:
     st.write("### 🎛️ STEP 1: Upload P&ID")
+    st.write("📸 Please Provide Clear HD Image")
     inst_pid_file = st.file_uploader("Insert P&ID Here For Instrument List", type=["jpg","png","jpeg","pdf"], key="inst_pid")
     if inst_pid_file:
         st.success("✅ P&ID Received For Instrument List!")
     st.write("### 📄 STEP 2: Upload Instrument Data Sheet (Optional)")
     st.write("For Range, Set Point, Accuracy, MOC, Power Supply & All Instrument Data")
+    st.write("📸 Please Provide Clear HD Image")
     inst_ds_file = st.file_uploader("Upload Instrument Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="inst_ds")
     if inst_ds_file:
         st.success("✅ Instrument Data Sheet Received!")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    inst_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="inst_additional", accept_multiple_files=True)
+    if inst_additional:
+        st.success(f"✅ {len(inst_additional)} Additional P&ID Received!")
     if st.button("🎛️ SHOW INSTRUMENT LIST", use_container_width=True):
         if not api_key:
             st.error("Please Enter API Key First")
@@ -368,10 +450,14 @@ with tab_inst:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Instrument List..."):
-                inst_prompt = "Extract complete INSTRUMENT LIST from this P&ID + Instrument Data Sheet in a MARKDOWN TABLE with columns: Sr No, Instrument Tag No, Instrument Type (Pressure Transmitter, Temperature Transmitter, Flow Transmitter, Level Transmitter, Pressure Gauge, Temperature Gauge, Control Valve, Safety Valve, Switch, Indicator), Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent / guess any Instrument Tag. Only copy EXACT tag as written in P&ID like PT-101, TT-102, FT-103, LT-104, PIC-105. If tag is not clearly visible, write Not Visible. Use Instrument Data Sheet for Range, Set Point and all data. If no Data Sheet, take values from P&ID or write '-'."
+                inst_prompt = "Extract complete INSTRUMENT LIST from this P&ID + Instrument Data Sheet in a MARKDOWN TABLE with columns: Sr No, Instrument Tag No, Instrument Type, Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Remarks. IMPORTANT: Do NOT use ** stars. Do NOT invent / guess any Instrument Tag. Only copy EXACT tag as written in P&ID like PT-101, TT-102, FT-103, LT-104, PIC-105. If tag is not clearly visible, write Not Visible. IMPORTANT - GD MAT LIKHNA: GD / Gland Drain / Any GD related item ko Instrument List me MAT DALO, usko SKIP karo. SIRF Universal Instrument Tags lo: PT - Pressure Transmitter, TT - Temperature Transmitter, FT - Flow Transmitter, LT - Level Transmitter, PIC - Pressure Indicator Controller, TIC - Temperature Indicator Controller, FIC - Flow Indicator Controller, LIC - Level Indicator Controller, PG - Pressure Gauge, TG - Temperature Gauge, LG - Level Gauge, PS - Pressure Switch, TS - Temperature Switch, FS - Flow Switch, LS - Level Switch. SPECIALIZED ITEM: PSV - Pressure Safety Valve aur PCV - Pressure Control Valve ko bhi lo, par uske Remarks me likho 'Specialized Item Hai'. Use Instrument Data Sheet for Range, Set Point and all data. If no Data Sheet, take values from P&ID or write '-'. If there are multiple P&IDs, give SEPARATE List for each P&ID - Do NOT mix."
                 parts = [{"text": inst_prompt}]
                 for f in [inst_pid_file, inst_ds_file]:
                     if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if inst_additional:
+                    for f in inst_additional:
                         b64, mime = compress_image(f)
                         parts.append({"inline_data": {"mime_type": mime, "data": b64}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
