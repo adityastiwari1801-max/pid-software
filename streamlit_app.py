@@ -94,7 +94,7 @@ def parse_table(text):
     if not rows: return None
     return pd.DataFrame(rows, columns=headers)
 
-# ===== RED HIGHLIGHT - FIXED, NO ERROR =====
+# ===== RED HIGHLIGHT - FIXED =====
 def highlight_dash(val):
     if isinstance(val, str) and val.strip() in ["-", "–", "Not Visible", "NOT VISIBLE", "Not visible", ""]:
         return "background-color: #FF4444; color: white; font-weight: 700;"
@@ -105,7 +105,6 @@ def highlight_dash(val):
     return ""
 
 def show_table(df):
-    # FIXED: applymap hata diya, ab map use kar rahe hai. Agar fail ho to bina colour ke dikhayenge, crash nahi hoga.
     try:
         styled = df.style.map(highlight_dash)
         st.dataframe(styled, use_container_width=True)
@@ -420,7 +419,7 @@ with tab_valve:
         else:
             st.write(clean_text(st.session_state.valve_text))
 
-# ===== ISO CHECKING =====
+# ===== ISO CHECKING - FIXED - HAR VALVE ALAG ROW =====
 with tab_iso:
     st.write("### 📐 STEP 1: Upload P&ID")
     st.write("📸 Clear HD Image - Blurry P&ID se ISO Check galat hoga")
@@ -462,15 +461,18 @@ with tab_iso:
         elif not iso_valve_file:
             st.warning("⚠️ Precise Check ke liye Valve List Compulsory hai. Please Upload Valve List in STEP 4")
         else:
-            with st.spinner("PRECISE ISO Checking... 3-Step Verification chal raha hai... Please Wait..."):
+            with st.spinner("PRECISE ISO Checking... Har Valve Alag-Alag Check ho raha hai... Please Wait..."):
                 iso_prompt = """You are a SENIOR Piping Checker with 20 Years Experience. You NEVER guess. You ONLY write what you SEE. If not visible write - only.
                 IMAGES ORDER: Image 1 = P&ID (MASTER), Image 2 = Isometric Drawing (CHECK KARNA HAI), Image 3 = Line List (FINAL REFERENCE), Image 4 = Valve List (FINAL REFERENCE)
-                3-STEP PRECISE METHOD:
-                STEP A - EXTRACT FROM P&ID + LINE LIST + VALVE LIST: Line No, Size, From-To, Fluid, Valves, Flow, Flange.
-                STEP B - EXTRACT FROM ISO: Title Block Line No, Size, Spec, From-To, North Arrow, Flow Arrow.
-                STEP C - COMPARE 8 POINTS: 1. Line Number, 2. Line Size, 3. From-To, 4. Valve Tag, 5. Valve Type + Size, 6. Flow Direction, 7. Flange / Fitting, 8. Support / Slope / Drain.
+                *** CRITICAL FIX - HAR VALVE ALAG ROW - KABHI EK ROW ME 2 VALVE MAT MILAO ***
+                RULE 1 - VALVE CHECKING: Valve List me jitne Valve hai, utni ALAG-ALAG ROW banao. Example: Agar Valve List me BV-202, GLV-201, CHV-201 hai, to 3 ALAG ROW banao. Kabhi bhi 'Valve Tag' naam ki ek hi Row me saare Valve mat likho.
+                RULE 2 - HAR VALVE KE LIYE 2 ROW: Har Valve ke liye 2 alag Row banao: (A) Valve Tag Check - Example Row: Check Point = 'Valve Tag - BV-202', As Per Valve List = BV-202, As Per ISO = BV-202 ya -. (B) Valve Type + Size Check - Example Row: Check Point = 'Valve Type + Size - BV-202', As Per Valve List = Ball Valve 4 inch, As Per ISO = Ball Valve 4 inch ya -.
+                RULE 3 - MISSING: Agar Valve List me Valve hai aur ISO me nahi hai, to Status = MISSING likho, As Per ISO me - likho. Example: BV-202 Valve List me hai, ISO me nahi hai, to 2 Row banao dono me MISSING.
+                RULE 4 - EXTRA: Agar ISO me Valve hai aur Valve List / P&ID me nahi hai, to Status = EXTRA likho.
+                RULE 5 - PURA CHECK: Pehle ye 6 General Check karo: 1. Line Number, 2. Line Size, 3. From-To, 4. Flow Direction, 5. Flange / Fitting, 6. Support / Slope / Drain. Uske BAAD Valve List ke HAR Valve ki alag-alag Row banao. Koi Valve SKIP mat karo.
+                RULE 6 - INSTRUMENT: Agar Instrument hai to usko bhi alag Row me Check karo.
                 OUTPUT: MARKDOWN TABLE with columns: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Remarks / Action Required
-                Status: OK / MISMATCH / MISSING / EXTRA. Confidence: HIGH / MEDIUM / LOW. Do NOT use ** stars. If not visible write -. GD ko SKIP karo. If 2 P&ID / ISO hai to alag Report do. End me SUMMARY: Total, OK, MISMATCH, MISSING, EXTRA, -. Aur likho APPROVED YA REJECT - 1 bhi MISMATCH hai to REJECT / HOLD.
+                Status: OK / MISMATCH / MISSING / EXTRA. Confidence: HIGH / MEDIUM / LOW. Do NOT use ** stars. If not visible write -. GD ko SKIP karo. If 2 P&ID / ISO hai to alag Report do. End me SUMMARY: Total, OK, MISMATCH, MISSING, EXTRA, -. Aur likho APPROVED YA REJECT - 1 bhi MISMATCH / MISSING hai to REJECT / HOLD.
                 """
                 parts = [{"text": iso_prompt}]
                 for f in [iso_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
