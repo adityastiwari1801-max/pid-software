@@ -46,7 +46,7 @@ st.markdown("""
     <h1>🏭 PIPING DOCUMENT SOFTWARE</h1>
     <p style="font-size:18px; font-weight:700; color:#FFFFFF !important;">BY ADITYA</p>
     <p>Flow | Line List | Equipment List | Valve List | ISO Checking | Instrument List</p>
-    <p style="font-size:13px; color:#8B949E;">Made for Engineers - P&ID se Direct Document</p>
+    <p style="font-size:13px; color:#8B949E;">No Guessing - Only Document Data + Formula Calculation | Made for Engineers</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -94,21 +94,17 @@ def parse_table(text):
     if not rows: return None
     return pd.DataFrame(rows, columns=headers)
 
-# ===== NEW - RED HIGHLIGHT FOR DASH =====
+# ===== RED HIGHLIGHT FOR DASH =====
 def highlight_dash(val):
-    # Jo cell me sirf - hai ya Not Visible hai, usko Red kar do
     if isinstance(val, str) and val.strip() in ["-", "–", "Not Visible", "NOT VISIBLE", "Not visible", ""]:
         return "background-color: #FF4444; color: white; font-weight: 700;"
-    # Agar cell me MISMATCH / MISSING / EXTRA / REJECT likha hai to bhi Red
-    if isinstance(val, str) and any(x in val.upper() for x in ["MISMATCH", "MISSING", "EXTRA", "REJECT", "HOLD"]):
+    if isinstance(val, str) and any(x in val.upper() for x in ["MISMATCH", "MISSING", "EXTRA", "REJECT", "HOLD", "HIGH VELOCITY", "NOT OK"]):
         return "background-color: #FF4444; color: white; font-weight: 700;"
-    # OK hai to Green
-    if isinstance(val, str) and val.strip().upper() == "OK":
+    if isinstance(val, str) and val.strip().upper() in ["OK", "OK - SAFE"]:
         return "background-color: #1F8A70; color: white; font-weight: 700;"
     return ""
 
 def show_table(df):
-    # Dash wali cell ko Red highlight karke dikhao
     styled = df.style.applymap(highlight_dash)
     st.dataframe(styled, use_container_width=True)
 
@@ -121,6 +117,7 @@ if "inst_text" not in st.session_state: st.session_state.inst_text = ""
 
 tab_flow, tab_line, tab_equip, tab_valve, tab_iso, tab_inst = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING", "🎛️  INSTRUMENT LIST"])
 
+# ===== FLOW =====
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
     st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Flow Nahi Aayega")
@@ -168,19 +165,19 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ===== LINE LIST - NO GUESS, DASH RULE =====
+# ===== LINE LIST - FULL CALCULATION, NO GUESSING =====
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Line List Nahi Aayega")
     pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
-    st.write("### 📄 STEP 2: Upload Mass Calculation Data Sheet (Optional)")
-    st.write("Agar ye doge to hi Line Size + Pressure + Temp Calculate hoga. Agar nahi doge to sirf P&ID wali Line List aayegi.")
+    st.write("### 📄 STEP 2: Upload Mass Calculation Data Sheet (Optional - Calculation ke liye)")
+    st.write("Agar ye doge to hi Line Size + Pressure + Temp + Schedule + Pressure Drop + Velocity + Insulation Calculate hoga. Nahi doge to sirf P&ID wali List aayegi, baaki - aayega.")
     st.write("📸 Please Provide Clear HD Image")
     datasheet_file = st.file_uploader("Upload Mass Calculation Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
     if datasheet_file:
-        st.success("✅ Mass Calculation Data Sheet Received! Ab Line Size + Pressure + Temp Calculate hoga.")
+        st.success("✅ Mass Calculation Data Sheet Received! Ab Full Calculation hoga.")
     else:
-        st.info("ℹ️ Mass Sheet nahi diya hai - Sirf P&ID se Line List banegi. Jo nahi dikhega waha - aayega.")
+        st.info("ℹ️ Mass Sheet nahi diya hai - Sirf P&ID se Line List banegi. Calculation wale Column me - aayega.")
     st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
     st.write("📸 Please Provide Clear HD Image")
     line_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="line_additional", accept_multiple_files=True)
@@ -194,33 +191,30 @@ with tab_line:
         else:
             with st.spinner("Generating Line List..."):
                 if datasheet_file:
-                    prompt = """You are a Piping Engineer. Mass Calculation Data Sheet IS GIVEN. Use it.
-                    Extract complete Line List from P&ID + Mass Calculation Data Sheet in MARKDOWN TABLE with 16 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
-                    STRICT NO-GUESS RULE:
-                    1. Do NOT use ** stars. Plain text only.
-                    2. FIRST read Mass Calculation Data Sheet. Take Mass Flow (kg/hr), Fluid Name, Operating Pressure, Operating Temperature from it.
-                    3. CALCULATE ONLY BECAUSE MASS SHEET IS GIVEN:
-                       - Density: Water / CWS = 1000, Toluene = 867, Benzoic Acid = 1270, Steam = 5 to 10 as per pressure, Air / Gas = 1.2 kg/m3. If unknown use 1000.
-                       - Volumetric Flow Q (m3/s) = Mass Flow (kg/hr) / (rho x 3600)
-                       - Velocity V: Liquid = 1.5 m/s, Steam / Vapour = 20 m/s, Gas = 15 m/s, Gravity / Drain = 0.8 m/s
-                       - Diameter D (m) = sqrt(4 x Q / (3.14 x V)). Convert to inch. Select NEAREST Standard NPS: 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10 inch.
-                       - Design Pressure = Operating Pressure x 1.1 + 2 bar.
-                       - Design Temperature = Operating Temperature + 20 Deg C.
-                       - Hydrotest Pressure = 1.5 x Design Pressure.
-                    4. JO NAHI DIKH RAHA WAHA - LIKHO: Agar Material Class / Corrosion Allowance / Insulation / Heat Tracing / NDE / Pipe Schedule P&ID ya Mass Sheet me nahi likha hai, to waha sirf - likho. GUESS MAT MARO. Kabhi bhi CS-150, SS304 jaisa apne man se mat likho.
-                    5. In Remarks write: 'Calculated from Mass Sheet - Mass Flow XXX kg/hr' OR if not calculated write '-'
-                    6. If multiple P&IDs, give SEPARATE Line List for each. Do NOT mix.
-                    7. Do NOT invent Line Number. Only copy exact Line Number from P&ID. If Line Number nahi dikh raha to - likho.
+                    prompt = """You are a Piping Engineer. Mass Calculation Data Sheet IS GIVEN. So CALCULATE. Do NOT guess any other data.
+                    Extract complete Line List in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks.
+                    FORMULAS - FOLLOW EXACTLY, SHOW IN Calculation Basis:
+                    1. Density: Water / CWS = 1000, Toluene = 867, Benzoic Acid = 1270, Steam = 5 to 10 as per pressure, Air / Gas = 1.2 kg/m3. If unknown use 1000.
+                    2. Volumetric Flow Q (m3/s) = Mass Flow (kg/hr) / (rho x 3600)
+                    3. Velocity V: Liquid = 1.5 m/s, Steam / Vapour = 20 m/s, Gas = 15 m/s, Gravity / Drain = 0.8 m/s. Diameter D (m) = sqrt(4 x Q / (3.14 x V)). Convert to inch. Select NEAREST Standard NPS: 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10 inch.
+                    4. Velocity Check: Calculate Actual Velocity = Q / Area of Selected NPS. If Liquid >3 m/s write HIGH VELOCITY - NOT OK, if 0.5-3 write OK - SAFE. If Steam >40 write HIGH, else OK.
+                    5. Design Pressure = Operating Pressure x 1.1 + 2 bar. Design Temperature = Operating Temperature + 20 Deg C. Hydrotest Pressure = 1.5 x Design Pressure.
+                    6. Pipe Schedule / Thickness: Use Barlow Formula t = (P x D) / (2 x S x E + P x Y). S for CS = 138 MPa, SS304 = 115 MPa. E = 1.0, Y = 0.4. Calculate t in mm. Then select Schedule: t <= 2.8 = Sch 10, <=3.9 = Sch 40, <=5.5 = Sch 80, >5.5 = Sch 160. If Pressure / Temp not in Mass Sheet, write - for Schedule. DO NOT guess Material.
+                    7. Pressure Drop: Darcy Formula: Delta P (bar/100m) = (f x L x rho x V^2) / (2 x D x 100000). f = 0.02 for CS, 0.015 for SS. L = 100m. If Line Length not given, assume 100m and write 'Assumed 100m' in Calculation Basis. If Flow not given, write -.
+                    8. Insulation Thickness: If Operating Temp <50 write - (No Insulation). 50-100 Deg C = 50mm, 100-200 = 75mm, >200 = 100mm. If Temp not given, write -.
+                    9. NO-GUESS RULE: If Material Class / Corrosion Allowance / Heat Tracing / NDE is NOT in P&ID or Mass Sheet, write - ONLY. Never invent CS-150, SS304 etc.
+                    10. Do NOT invent Line Number. Only copy exact Line Number from P&ID. If not visible write -.
+                    11. Do NOT use ** stars. Plain text only.
                     """
                 else:
                     prompt = """You are a Piping Engineer. ONLY P&ID IS GIVEN. Mass Calculation Data Sheet is NOT GIVEN. DO NOT CALCULATE ANYTHING.
-                    Extract complete Line List from ONLY this P&ID in MARKDOWN TABLE with 16 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
+                    Extract complete Line List from ONLY this P&ID in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks.
                     STRICT NO-GUESS RULE - FOLLOW 100%:
                     1. Do NOT use ** stars. Plain text only.
                     2. ONLY copy what is CLEARLY WRITTEN in P&ID. Do NOT guess, Do NOT calculate, Do NOT invent.
-                    3. JO NAHI DIKH RAHA WAHA SIRF - LIKHO: Agar Line Size / Design Pressure / Design Temp / Operating Pressure / Operating Temp / Hydrotest / Material Class / Schedule / Insulation P&ID me nahi likha hai, to waha sirf - likho. 'Not Visible' mat likho, sirf - likho.
+                    3. JO NAHI DIKH RAHA WAHA SIRF - LIKHO: Agar Line Size / Design Pressure / Design Temp / Operating Pressure / Operating Temp / Hydrotest / Material Class / Schedule / Insulation / Velocity / Pressure Drop P&ID me nahi likha hai, to waha sirf - likho.
                     4. Kabhi bhi apne man se CS-150, SS304, 10 bar, 150 Deg C mat likho.
-                    5. In Remarks write '-' if no info.
+                    5. Calculation Basis column me write -.
                     6. If multiple P&IDs, give SEPARATE Line List for each. Do NOT mix.
                     7. Do NOT invent Line Number. Only copy exact Line Number from P&ID.
                     """
@@ -261,18 +255,21 @@ with tab_line:
         else:
             st.write(clean_text(st.session_state.result_text))
 
+# ===== EQUIPMENT LIST =====
 with tab_equip:
     st.write("### ⚙️ STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image")
     equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
     if equip_pid_file:
         st.success("✅ P&ID Received For Equipment List!")
-    st.write("### 📄 STEP 2: Upload Equipment Data Sheet (Optional)")
-    st.write("For Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, MOC, Capacity & All Equipment Data")
+    st.write("### 📄 STEP 2: Upload Equipment Data Sheet (Optional - Calculation ke liye)")
+    st.write("Agar Data Sheet doge to hi Pump Head + Power + Tank Volume + Exchanger Duty Calculate hoga. Nahi doge to sirf List aayegi.")
     st.write("📸 Please Provide Clear HD Image")
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
     if equip_ds_file:
-        st.success("✅ Equipment Data Sheet Received!")
+        st.success("✅ Equipment Data Sheet Received! Ab Calculation hoga.")
+    else:
+        st.info("ℹ️ Data Sheet nahi diya - Sirf List banegi, Calculation me - aayega.")
     st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
     st.write("📸 Please Provide Clear HD Image")
     equip_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="equip_additional", accept_multiple_files=True)
@@ -285,7 +282,21 @@ with tab_equip:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Equipment List..."):
-                equip_prompt = "Extract complete EQUIPMENT LIST from this P&ID + Equipment Data Sheet in a MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Remarks. STRICT NO-GUESS RULE: Do NOT use ** stars. Do NOT invent tags. Only copy exact tag as written. If anything is not clearly visible in P&ID or Data Sheet, write - only. Do NOT guess MOC, Pressure, Temp. If no Data Sheet, and value not in P&ID, write -. If there are multiple P&IDs, give SEPARATE List for each P&ID - Do NOT mix."
+                if equip_ds_file:
+                    equip_prompt = """You are a Piping Engineer. Equipment Data Sheet IS GIVEN. So CALCULATE. Do NOT guess other data.
+                    Extract EQUIPMENT LIST in MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Pump Head (m) + Power (kW), Tank / Vessel Volume (Liters), Heat Exchanger Duty (kW), Calculation Basis, Remarks.
+                    FORMULAS:
+                    1. Pump Head: Head (m) = (Discharge Pressure - Suction Pressure) in bar x 10.2 / Specific Gravity. If Pressure not in Data Sheet, write - for Head.
+                    2. Pump Power: Power (kW) = (Mass Flow kg/hr / 3600 x Head x 9.81) / (Efficiency 0.65). If Flow / Head not given, write -.
+                    3. Tank Volume: Volume (Liters) = 3.14 x (Dia/2)^2 x Height x 1000. Dia / Height must be from Data Sheet or P&ID. If not given, write -.
+                    4. Exchanger Duty: Duty (kW) = Mass Flow (kg/s) x Cp x (Inlet Temp - Outlet Temp). Cp Water = 4.18, Toluene = 1.7, Steam = 2.0 kJ/kgK. If Flow / Temp not given, write -.
+                    5. NO-GUESS: If Design Pressure / Temp / MOC not in P&ID or Data Sheet, write - ONLY. Never invent. Only exact Tag copy. If multiple P&IDs, separate List. Do NOT use ** stars.
+                    """
+                else:
+                    equip_prompt = """You are a Piping Engineer. ONLY P&ID GIVEN. Data Sheet NOT GIVEN. DO NOT CALCULATE.
+                    Extract EQUIPMENT LIST in MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Pump Head (m) + Power (kW), Tank / Vessel Volume (Liters), Heat Exchanger Duty (kW), Calculation Basis, Remarks.
+                    STRICT: ONLY copy what is in P&ID. If anything not written, write - ONLY. Do NOT calculate Head, Power, Volume, Duty. Calculation Basis = -. Only exact Tag copy. Do NOT use ** stars. If multiple P&IDs, separate List.
+                    """
                 parts = [{"text": equip_prompt}]
                 for f in [equip_pid_file, equip_ds_file]:
                     if f:
@@ -323,18 +334,21 @@ with tab_equip:
         else:
             st.write(clean_text(st.session_state.equip_text))
 
+# ===== VALVE LIST =====
 with tab_valve:
     st.write("### 🔧 STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image")
     valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
     if valve_pid_file:
         st.success("✅ P&ID Received For Valve List!")
-    st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional)")
-    st.write("For Design Pressure, Design Temperature, Valve Type, Size, Rating, MOC & All Valve Data")
+    st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional - Cv Calculation ke liye)")
+    st.write("Agar Valve Data Sheet + Flow + Pressure Drop doge to hi Cv Calculate hoga. Nahi doge to sirf List aayegi.")
     st.write("📸 Please Provide Clear HD Image")
     valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
     if valve_ds_file:
-        st.success("✅ Valve Data Sheet Received!")
+        st.success("✅ Valve Data Sheet Received! Ab Cv Calculation hoga.")
+    else:
+        st.info("ℹ️ Data Sheet nahi diya - Sirf List banegi, Cv me - aayega.")
     st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
     st.write("📸 Please Provide Clear HD Image")
     valve_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="valve_additional", accept_multiple_files=True)
@@ -347,7 +361,20 @@ with tab_valve:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Valve List..."):
-                valve_prompt = "Extract complete VALVE LIST from this P&ID + Valve Data Sheet in a MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Remarks. STRICT NO-GUESS RULE: Do NOT use ** stars. Do NOT invent / guess any Valve Tag. Only copy EXACT tag as written in P&ID. If anything is not clearly visible, write - only. Do NOT guess Pressure, Temp, MOC, Rating. IMPORTANT - GD MAT LIKHNA: GD / Gland Drain / Any GD related item ko Valve List me MAT DALO, usko SKIP karo. SIRF Universal Valve Tags lo: BV, GV, GLV, BFV, CV, CHV, PLV, NDV. SPECIALIZED: PSV aur PCV ko bhi lo, par Remarks me likho 'Specialized Item Hai'. If no Data Sheet and value not in P&ID, write -. If there are multiple P&IDs, give SEPARATE List for each P&ID - Do NOT mix."
+                if valve_ds_file:
+                    valve_prompt = """You are a Piping Engineer. Valve Data Sheet IS GIVEN. So CALCULATE Cv. Do NOT guess other data.
+                    Extract VALVE LIST in MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Cv Value, Valve Size Check, Calculation Basis, Remarks.
+                    FORMULAS:
+                    1. Cv for Liquid: Cv = Q (GPM) / sqrt(Delta P psi). Convert: Q GPM = Mass Flow kg/hr / (rho x 3.785 x 60). Delta P psi = Delta P bar x 14.5. If Flow or Delta P not in Data Sheet, write - for Cv.
+                    2. Cv for Gas / Steam: Cv = Q (SCFM) / (1360 x sqrt(Delta P x P2 / (SG x T))). If data not given, write -.
+                    3. Valve Size Check: Valve Size must = Line Size. If same write OK, if different write MISMATCH. If Line Size not given, write -.
+                    4. NO-GUESS: If Pressure / Temp / MOC / Rating not in P&ID or Data Sheet, write - ONLY. GD ko SKIP karo. Only BV, GV, GLV, BFV, CV, CHV, PLV, NDV, PSV, PCV. PSV / PCV Remarks me 'Specialized Item Hai'. Do NOT use ** stars.
+                    """
+                else:
+                    valve_prompt = """You are a Piping Engineer. ONLY P&ID GIVEN. Data Sheet NOT GIVEN. DO NOT CALCULATE.
+                    Extract VALVE LIST in MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Cv Value, Valve Size Check, Calculation Basis, Remarks.
+                    STRICT: ONLY copy what is in P&ID. If anything not written, write - ONLY. Do NOT calculate Cv. Cv = -. Do NOT guess Pressure / Temp / MOC. GD ko SKIP karo. Only BV, GV, GLV, BFV, CV, CHV, PLV, NDV, PSV, PCV. Do NOT use ** stars.
+                    """
                 parts = [{"text": valve_prompt}]
                 for f in [valve_pid_file, valve_ds_file]:
                     if f:
@@ -428,16 +455,14 @@ with tab_iso:
             st.warning("⚠️ Precise Check ke liye Valve List Compulsory hai. Please Upload Valve List in STEP 4")
         else:
             with st.spinner("PRECISE ISO Checking... 3-Step Verification chal raha hai... Please Wait..."):
-                iso_prompt = """You are a SENIOR Piping Checker with 20 Years Experience. You NEVER guess. You ONLY write what you SEE.
-                IMAGES ORDER: Image 1 = P&ID, Image 2 = Isometric, Image 3 = Line List, Image 4 = Valve List
-                STRICT NO-GUESS RULE: If anything is not clearly visible, write - only. Do NOT guess. Do NOT invent.
+                iso_prompt = """You are a SENIOR Piping Checker with 20 Years Experience. You NEVER guess. You ONLY write what you SEE. If not visible write - only.
+                IMAGES ORDER: Image 1 = P&ID (MASTER), Image 2 = Isometric Drawing (CHECK KARNA HAI), Image 3 = Line List (FINAL REFERENCE), Image 4 = Valve List (FINAL REFERENCE)
                 3-STEP PRECISE METHOD:
                 STEP A - EXTRACT FROM P&ID + LINE LIST + VALVE LIST: Line No, Size, From-To, Fluid, Valves, Flow, Flange.
                 STEP B - EXTRACT FROM ISO: Title Block Line No, Size, Spec, From-To, North Arrow, Flow Arrow.
-                STEP C - COMPARE 8 POINTS: 1. Line Number, 2. Line Size, 3. From-To, 4. Valve Tag, 5. Valve Type+Size, 6. Flow Direction, 7. Flange/Fitting, 8. Support/Slope/Drain.
+                STEP C - COMPARE 8 POINTS: 1. Line Number, 2. Line Size, 3. From-To, 4. Valve Tag, 5. Valve Type + Size, 6. Flow Direction, 7. Flange / Fitting, 8. Support / Slope / Drain.
                 OUTPUT: MARKDOWN TABLE with columns: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Remarks / Action Required
-                Status: OK / MISMATCH / MISSING / EXTRA. Confidence: HIGH / MEDIUM / LOW.
-                Do NOT use ** stars. If not visible write - . GD ko SKIP karo. If 2 P&ID/ISO hai to alag Report do. End me SUMMARY: Total, OK, MISMATCH, MISSING, EXTRA, -. Aur likho APPROVED YA REJECT - 1 bhi MISMATCH hai to REJECT / HOLD.
+                Status: OK / MISMATCH / MISSING / EXTRA. Confidence: HIGH / MEDIUM / LOW. Do NOT use ** stars. If not visible write -. GD ko SKIP karo. If 2 P&ID / ISO hai to alag Report do. End me SUMMARY: Total, OK, MISMATCH, MISSING, EXTRA, -. Aur likho APPROVED YA REJECT - 1 bhi MISMATCH hai to REJECT / HOLD.
                 """
                 parts = [{"text": iso_prompt}]
                 for f in [iso_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
@@ -476,18 +501,21 @@ with tab_iso:
         else:
             st.write(clean_text(st.session_state.iso_text))
 
+# ===== INSTRUMENT LIST =====
 with tab_inst:
     st.write("### 🎛️ STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image")
     inst_pid_file = st.file_uploader("Insert P&ID Here For Instrument List", type=["jpg","png","jpeg","pdf"], key="inst_pid")
     if inst_pid_file:
         st.success("✅ P&ID Received For Instrument List!")
-    st.write("### 📄 STEP 2: Upload Instrument Data Sheet (Optional)")
-    st.write("For Range, Set Point, Accuracy, MOC, Power Supply & All Instrument Data")
+    st.write("### 📄 STEP 2: Upload Instrument Data Sheet (Optional - Calculation ke liye)")
+    st.write("Agar Data Sheet doge to hi Orifice Size + Valve Opening % Calculate hoga. Nahi doge to sirf List aayegi.")
     st.write("📸 Please Provide Clear HD Image")
     inst_ds_file = st.file_uploader("Upload Instrument Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="inst_ds")
     if inst_ds_file:
-        st.success("✅ Instrument Data Sheet Received!")
+        st.success("✅ Instrument Data Sheet Received! Ab Calculation hoga.")
+    else:
+        st.info("ℹ️ Data Sheet nahi diya - Sirf List banegi, Calculation me - aayega.")
     st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
     st.write("📸 Please Provide Clear HD Image")
     inst_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="inst_additional", accept_multiple_files=True)
@@ -500,7 +528,19 @@ with tab_inst:
             st.warning("Please Upload P&ID In The Above Box First")
         else:
             with st.spinner("Extracting Instrument List..."):
-                inst_prompt = "Extract complete INSTRUMENT LIST from this P&ID + Instrument Data Sheet in a MARKDOWN TABLE with columns: Sr No, Instrument Tag No, Instrument Type, Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Remarks. STRICT NO-GUESS RULE: Do NOT use ** stars. Do NOT invent / guess any Instrument Tag. Only copy EXACT tag as written. If anything is not clearly visible, write - only. Do NOT guess Range, MOC, Power Supply. IMPORTANT - GD MAT LIKHNA: GD ko SKIP karo. SIRF PT, TT, FT, LT, PIC, TIC, FIC, LIC, PG, TG, LG, PS, TS, FS, LS lo. SPECIALIZED: PSV aur PCV ko bhi lo, Remarks me 'Specialized Item Hai' likho. If no Data Sheet and value not in P&ID, write -. If multiple P&IDs, give SEPARATE List for each - Do NOT mix."
+                if inst_ds_file:
+                    inst_prompt = """You are an Instrument Engineer. Instrument Data Sheet IS GIVEN. So CALCULATE. Do NOT guess other data.
+                    Extract INSTRUMENT LIST in MARKDOWN TABLE with columns: Sr No, Instrument Tag No, Instrument Type, Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Orifice Size (mm), Control Valve Opening (%), Calculation Basis, Remarks.
+                    FORMULAS:
+                    1. Orifice Size: d (mm) = 12.7 x sqrt(Q (m3/hr) / (C x sqrt(Delta P / rho))). C = 0.61. If Q or Delta P not in Data Sheet, write - for Orifice.
+                    2. Control Valve Opening: Opening % = (Actual Flow / Max Flow) x 100. If Flow not in Data Sheet, write -.
+                    3. NO-GUESS: If Range / Set Point / Accuracy / MOC / Power not in P&ID or Data Sheet, write - ONLY. GD ko SKIP karo. Only PT, TT, FT, LT, PIC, TIC, FIC, LIC, PG, TG, LG, PS, TS, FS, LS, PSV, PCV. PSV / PCV Remarks me 'Specialized Item Hai'. Do NOT use ** stars.
+                    """
+                else:
+                    inst_prompt = """You are an Instrument Engineer. ONLY P&ID GIVEN. Data Sheet NOT GIVEN. DO NOT CALCULATE.
+                    Extract INSTRUMENT LIST in MARKDOWN TABLE with columns: Sr No, Instrument Tag No, Instrument Type, Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Orifice Size (mm), Control Valve Opening (%), Calculation Basis, Remarks.
+                    STRICT: ONLY copy what is in P&ID. If anything not written, write - ONLY. Do NOT calculate Orifice / Opening. Both = -. GD ko SKIP karo. Only PT, TT, FT, LT, PIC, TIC, FIC, LIC, PG, TG, LG, PS, TS, FS, LS, PSV, PCV. Do NOT use ** stars.
+                    """
                 parts = [{"text": inst_prompt}]
                 for f in [inst_pid_file, inst_ds_file]:
                     if f:
