@@ -5,45 +5,48 @@ from PIL import Image
 
 st.set_page_config(page_title="Piping Document Software - Aditya", layout="wide", page_icon="🏭")
 
-# ===== NAYA PROFESSIONAL UI =====
+# ===== BLACK PROFESSIONAL UI =====
 st.markdown("""
 <style>
-    .stApp { background: #F2F4F7 !important; }
-    .main { background: #F2F4F7 !important; }
-    [data-testid="stHeader"] { background: #FFFFFF !important; border-bottom: 1px solid #E0E0E0 !important; }
+    .stApp { background: #0F1115 !important; }
+    .main { background: #0F1115 !important; }
+    [data-testid="stHeader"] { background: #0F1115 !important; border-bottom: 1px solid #23272F !important; }
     .block-container { padding-top: 20px !important; max-width: 1200px !important; }
-    h1 { color: #0B2C4A !important; text-align: center !important; font-size: 34px !important; font-weight: 800 !important; line-height: 1.2 !important; }
-    h2, h3 { color: #0B2C4A !important; font-weight: 700 !important; font-size: 20px !important; }
-    p, label, span { color: #333333 !important; font-weight: 500 !important; font-size: 15px !important; }
-    .top-card { background: #FFFFFF; padding: 25px 20px; border-radius: 12px; border: 1px solid #D9DEE3; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-    .top-card h1 { margin: 0px !important; }
-    .top-card p { color: #5A6C7D !important; margin-top: 8px !important; }
-    div[data-testid="stTabs"] { background: #FFFFFF !important; padding: 10px !important; border-radius: 12px !important; border: 1px solid #D9DEE3 !important; }
-    div[data-testid="stTabs"] button { background: #F2F4F7 !important; color: #0B2C4A !important; font-size: 14px !important; font-weight: 700 !important; border-radius: 8px !important; padding: 10px 14px !important; border: 1px solid #E0E0E0 !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] { background: #0B2C4A !important; color: #FFFFFF !important; border: none !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] * { color: #FFFFFF !important; }
-    .stButton > button { background: #0B2C4A !important; color: #FFFFFF !important; font-size: 15px !important; font-weight: 700 !important; border-radius: 8px !important; height: 48px !important; border: none !important; box-shadow: none !important; }
-    .stButton > button * { color: #FFFFFF !important; }
-    .stButton > button:hover { background: #16456B !important; }
-    div[data-testid="stDownloadButton"] > button { background: #0E7A5F !important; color: #FFFFFF !important; font-weight: 700 !important; border-radius: 8px !important; border: none !important; }
+    h1 { color: #FFFFFF !important; text-align: center !important; font-size: 34px !important; font-weight: 800 !important; line-height: 1.2 !important; }
+    h2, h3 { color: #FFFFFF !important; font-weight: 700 !important; font-size: 20px !important; }
+    p, label, span { color: #C9D1D9 !important; font-weight: 500 !important; font-size: 15px !important; }
+    .top-card { background: #161A21 !important; padding: 25px 20px; border-radius: 12px; border: 1px solid #23272F; text-align: center; }
+    .top-card h1 { margin: 0px !important; color: #FFFFFF !important; }
+    .top-card p { color: #8B949E !important; margin-top: 8px !important; }
+    div[data-testid="stTabs"] { background: #161A21 !important; padding: 10px !important; border-radius: 12px !important; border: 1px solid #23272F !important; }
+    div[data-testid="stTabs"] button { background: #1F242D !important; color: #C9D1D9 !important; font-size: 14px !important; font-weight: 700 !important; border-radius: 8px !important; padding: 10px 14px !important; border: 1px solid #23272F !important; }
+    div[data-testid="stTabs"] button[aria-selected="true"] { background: #FFFFFF !important; color: #000000 !important; border: none !important; }
+    div[data-testid="stTabs"] button[aria-selected="true"] * { color: #000000 !important; }
+    .stButton > button { background: #FFFFFF !important; color: #000000 !important; font-size: 15px !important; font-weight: 700 !important; border-radius: 8px !important; height: 48px !important; border: none !important; box-shadow: none !important; }
+    .stButton > button * { color: #000000 !important; }
+    .stButton > button:hover { background: #E6E6E6 !important; }
+    div[data-testid="stDownloadButton"] > button { background: #1F8A70 !important; color: #FFFFFF !important; font-weight: 700 !important; border-radius: 8px !important; border: none !important; }
     div[data-testid="stDownloadButton"] > button * { color: #FFFFFF !important; }
-    div[data-testid="stFileUploader"] { background: #FFFFFF !important; border-radius: 10px !important; padding: 14px !important; border: 1px dashed #0B2C4A !important; }
-    div[data-testid="stFileUploader"] * { color: #333333 !important; }
-    div[data-testid="stFileUploader"] section button { background: #0B2C4A !important; color: #FFFFFF !important; }
-    .stDataFrame { background: white; border-radius: 10px; overflow: hidden; border: 1px solid #D9DEE3; }
+    div[data-testid="stFileUploader"] { background: #161A21 !important; border-radius: 10px !important; padding: 14px !important; border: 1px dashed #3A4150 !important; }
+    div[data-testid="stFileUploader"] * { color: #C9D1D9 !important; }
+    div[data-testid="stFileUploader"] section { background: #1F242D !important; border-radius: 8px !important; }
+    div[data-testid="stFileUploader"] section button { background: #FFFFFF !important; color: #000000 !important; }
+    div[data-testid="stFileUploader"] section button * { color: #000000 !important; }
+    .stDataFrame { background: white; border-radius: 10px; overflow: hidden; border: 1px solid #23272F; }
     .stDataFrame * { color: #222222 !important; }
-    input[type="password"], input[type="text"] { background: #FFFFFF !important; color: #222222 !important; border: 1px solid #C9D1D9 !important; border-radius: 8px !important; }
-    div[data-testid="stAlert"] { background: #FFFFFF !important; border: 1px solid #D9DEE3 !important; border-radius: 10px !important; }
-    div[data-testid="stAlert"] * { color: #333333 !important; }
+    input[type="password"], input[type="text"] { background: #161A21 !important; color: #FFFFFF !important; border: 1px solid #2E3440 !important; border-radius: 8px !important; }
+    div[data-testid="stAlert"] { background: #161A21 !important; border: 1px solid #2E3440 !important; border-radius: 10px !important; }
+    div[data-testid="stAlert"] * { color: #FFFFFF !important; }
+    hr { border: 1px solid #23272F !important; }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("""
 <div class="top-card">
     <h1>🏭 PIPING DOCUMENT SOFTWARE</h1>
-    <p style="font-size:18px; font-weight:700; color:#0B2C4A;">BY ADITYA</p>
+    <p style="font-size:18px; font-weight:700; color:#FFFFFF !important;">BY ADITYA</p>
     <p>Flow | Line List | Equipment List | Valve List | ISO Checking | Instrument List</p>
-    <p style="font-size:13px; color:#888888;">Made for Engineers - P&ID se Direct Document</p>
+    <p style="font-size:13px; color:#8B949E;">Made for Engineers - P&ID se Direct Document</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -480,4 +483,4 @@ with tab_inst:
             st.write(clean_text(st.session_state.inst_text))
 
 st.markdown("---")
-st.markdown("<p style='text-align:center; color:#888888; font-size:13px;'>Piping Document Software | Developed by ADITYA</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#8B949E; font-size:13px;'>Piping Document Software | Developed by ADITYA</p>", unsafe_allow_html=True)
