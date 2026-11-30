@@ -5,7 +5,6 @@ from PIL import Image
 
 st.set_page_config(page_title="Piping Document Software - Aditya", layout="wide", page_icon="🏭")
 
-# ===== BLACK PROFESSIONAL UI =====
 st.markdown("""
 <style>
     .stApp { background: #0F1115 !important; }
@@ -45,7 +44,7 @@ st.markdown("""
 <div class="top-card">
     <h1>🏭 PIPING DOCUMENT SOFTWARE</h1>
     <p style="font-size:18px; font-weight:700; color:#FFFFFF !important;">BY ADITYA</p>
-    <p>Flow | Line List | Equipment List | Valve List | ISO Checking | Instrument List</p>
+    <p>Flow | Line List | Equipment List | Valve List | Valve MTO | Pipe MTO | ISO Checking | Instrument List</p>
     <p style="font-size:13px; color:#8B949E;">No Guessing - Only Document Data + Formula Calculation | Made for Engineers</p>
 </div>
 """, unsafe_allow_html=True)
@@ -94,7 +93,6 @@ def parse_table(text):
     if not rows: return None
     return pd.DataFrame(rows, columns=headers)
 
-# ===== RED HIGHLIGHT - FIXED =====
 def highlight_dash(val):
     if isinstance(val, str) and val.strip() in ["-", "–", "Not Visible", "NOT VISIBLE", "Not visible", ""]:
         return "background-color: #FF4444; color: white; font-weight: 700;"
@@ -121,10 +119,11 @@ if "equip_text" not in st.session_state: st.session_state.equip_text = ""
 if "valve_text" not in st.session_state: st.session_state.valve_text = ""
 if "iso_text" not in st.session_state: st.session_state.iso_text = ""
 if "inst_text" not in st.session_state: st.session_state.inst_text = ""
+if "valve_mto_text" not in st.session_state: st.session_state.valve_mto_text = ""
+if "pipe_mto_text" not in st.session_state: st.session_state.pipe_mto_text = ""
 
-tab_flow, tab_line, tab_equip, tab_valve, tab_iso, tab_inst = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "📐  ISO CHECKING", "🎛️  INSTRUMENT LIST"])
+tab_flow, tab_line, tab_equip, tab_valve, tab_mto, tab_pipe_mto, tab_iso, tab_inst = st.tabs(["🌊  FLOW", "📋  LINE LIST", "⚙️  EQUIPMENT LIST", "🔧  VALVE LIST", "🧾  VALVE MTO", "📏  PIPE MTO", "📐  ISO CHECKING", "🎛️  INSTRUMENT LIST"])
 
-# ===== FLOW =====
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
     st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Flow Nahi Aayega")
@@ -172,7 +171,6 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ===== LINE LIST =====
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Line List Nahi Aayega")
@@ -262,7 +260,6 @@ with tab_line:
         else:
             st.write(clean_text(st.session_state.result_text))
 
-# ===== EQUIPMENT LIST =====
 with tab_equip:
     st.write("### ⚙️ STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image")
@@ -341,7 +338,6 @@ with tab_equip:
         else:
             st.write(clean_text(st.session_state.equip_text))
 
-# ===== VALVE LIST =====
 with tab_valve:
     st.write("### 🔧 STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image")
@@ -419,7 +415,180 @@ with tab_valve:
         else:
             st.write(clean_text(st.session_state.valve_text))
 
-# ===== ISO CHECKING - FIXED - HAR VALVE ALAG ROW =====
+with tab_mto:
+    st.write("### 🧾 VALVE MTO - Material Take Off - Purchase ke liye")
+    st.write("P&ID se Valve MTO banega - Same Valve Group hoke Quantity ke saath aayega. Purchase wala isi se Order karega.")
+    st.write("📸 Please Provide Clear HD Image - P&ID saaf hona chahiye")
+    mto_pid_file = st.file_uploader("Insert P&ID Here For Valve MTO", type=["jpg","png","jpeg","pdf"], key="mto_pid")
+    if mto_pid_file:
+        st.success("✅ P&ID Received For Valve MTO!")
+    st.write("### 📄 STEP 2: Upload Valve Data Sheet (Optional - MOC / Rating ke liye)")
+    st.write("Agar Valve Data Sheet doge to MOC + Rating 100% sahi aayega. Nahi doge to jo P&ID me likha hai wahi aayega, baaki - aayega.")
+    st.write("📸 Please Provide Clear HD Image")
+    mto_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="mto_ds")
+    if mto_ds_file:
+        st.success("✅ Valve Data Sheet Received!")
+    else:
+        st.info("ℹ️ Data Sheet nahi diya - Sirf P&ID se MTO banega.")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 P&ID Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    mto_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="mto_additional", accept_multiple_files=True)
+    if mto_additional:
+        st.success(f"✅ {len(mto_additional)} Additional P&ID Received!")
+    if st.button("🧾 GENERATE VALVE MTO", use_container_width=True):
+        if not api_key:
+            st.error("Please Enter API Key First")
+        elif not mto_pid_file:
+            st.warning("Please Upload P&ID First")
+        else:
+            with st.spinner("Generating Valve MTO - Grouping Same Valves..."):
+                mto_prompt = """You are a SENIOR Piping Engineer making VALVE MTO for PURCHASE. You NEVER guess. If not visible write - only. Do NOT use ** stars.
+                STEP 1: First read ALL Valves from P&ID / Valve Data Sheet - Tag, Type, Size, Rating, MOC, End Connection, Service.
+                STEP 2 - GROUPING IS MANDATORY: Group valves which are IDENTICAL in ALL 6 fields: Valve Type + Line Size (NPS) + Pressure Rating / Class + MOC + End Connection + Service. DO NOT group if even 1 field is different. Example: 3 Ball Valves 4 inch 150# CS Flanged Water = 1 Row, Quantity = 3 Nos, Tags = BV-202, BV-203, BV-204. If one is SS316, it is SEPARATE Row.
+                OUTPUT: MARKDOWN TABLE with columns: Sr No, Item Code, Valve Type, Line Size (NPS), Pressure Rating / Class, MOC - Body / Trim, End Connection, Service / Fluid, Valve Tags Included, Quantity (Nos), Standard / Spec, Actuation, Remarks.
+                RULES:
+                1. GD ko SKIP karo. Only BV, GV, GLV, BFV, CV, CHV, PLV, NDV, PSV, PCV.
+                2. Quantity = Count of Tags in that Group. Never write 1 if 3 same valves exist.
+                3. If MOC / Rating / End Connection not in P&ID or Data Sheet, write - ONLY. Never invent CS, SS304, 150#.
+                4. Item Code: Make like BV-4-150-CS-FLG. Format = Type-Size-Rating-MOC-Connection.
+                5. Actuation: Manual unless Data Sheet says Motor / Pneumatic, else Manual.
+                6. PSV / PCV Remarks me 'Specialized Item Hai - Separate PO'.
+                7. End me SUMMARY: Total Different Items, Total Valves Quantity, Total Ball Valves, Total Gate, Total Globe, Total Check etc. If multiple P&IDs, separate MTO per P&ID, do NOT mix.
+                """
+                parts = [{"text": mto_prompt}]
+                for f in [mto_pid_file, mto_ds_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if mto_additional:
+                    for f in mto_additional:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=120)
+                        if r.status_code == 200:
+                            st.session_state.valve_mto_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 Valve MTO Ready! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
+                    except:
+                        st.warning(f"{model} Timed Out, Trying Next...")
+                if not done:
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
+    if st.session_state.valve_mto_text:
+        st.write("### 🧾 RESULT - VALVE MTO (Purchase ke liye)")
+        st.write("🔴 Red = Data nahi mila, `-` hai | Quantity check karke hi Order karna")
+        df_mto = parse_table(st.session_state.valve_mto_text)
+        if df_mto is not None:
+            show_table(df_mto)
+            st.write(f"Total Different Items: {len(df_mto)}")
+            st.download_button("📥 DOWNLOAD VALVE MTO EXCEL", data=df_mto.to_csv(index=False).encode(), file_name="Aditya_Valve_MTO.csv", mime="text/csv")
+        else:
+            st.write(clean_text(st.session_state.valve_mto_text))
+
+with tab_pipe_mto:
+    st.write("### 📏 PIPE MTO - Material Take Off - Purchase ke liye")
+    st.write("ISO se Pipe Length + Fitting + Flange + Bolt + Gasket + Support nikalega. Purchase wala isi se Order karega.")
+    st.write("### 📐 STEP 1: Upload Isometric Drawing (COMPULSORY - Length isi se aayegi)")
+    st.write("📸 Clear HD Image - ISO ka har Corner saaf dikhna chahiye, Title Block Zoom karke daalo")
+    pipe_iso_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="pipe_iso")
+    if pipe_iso_file:
+        st.success("✅ ISO Received For Pipe MTO!")
+    st.write("### 📋 STEP 2: Upload Line List (COMPULSORY - Size / Schedule / MOC ke liye)")
+    st.write("📸 Please Provide Clear HD Image")
+    pipe_line_file = st.file_uploader("Insert Line List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="pipe_line")
+    if pipe_line_file:
+        st.success("✅ Line List Received!")
+    st.write("### 📄 STEP 3: Upload P&ID (Optional - Cross Check ke liye)")
+    st.write("📸 Please Provide Clear HD Image")
+    pipe_pid_file = st.file_uploader("Insert P&ID Here - Optional", type=["jpg","png","jpeg","pdf"], key="pipe_pid")
+    if pipe_pid_file:
+        st.success("✅ P&ID Received!")
+    st.write("### 📄 STEP 4: Upload PMS - Piping Material Spec (Optional - Flange / Bolt / Gasket Type ke liye)")
+    st.write("Agar PMS doge to Flange / Bolt / Gasket 100% sahi aayega. Nahi doge to Standard likh dunga.")
+    st.write("📸 Please Provide Clear HD Image")
+    pipe_pms_file = st.file_uploader("Insert PMS Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="pipe_pms")
+    if pipe_pms_file:
+        st.success("✅ PMS Received!")
+    else:
+        st.info("ℹ️ PMS nahi diya - Standard Flange / Bolt / Gasket likhunga.")
+    st.write("### ➕ Additional Images (Optional) - Agar 2-3 ISO Hai To Yaha Dale")
+    st.write("📸 Please Provide Clear HD Image")
+    pipe_additional = st.file_uploader("Add Additional ISO Images Here - ISO 2, ISO 3", type=["jpg","png","jpeg","pdf"], key="pipe_additional", accept_multiple_files=True)
+    if pipe_additional:
+        st.success(f"✅ {len(pipe_additional)} Additional ISO Received!")
+    if st.button("📏 GENERATE PIPE MTO", use_container_width=True):
+        if not api_key:
+            st.error("Please Enter API Key First")
+        elif not pipe_iso_file:
+            st.warning("Please Upload ISO Drawing In STEP 1 First - Bina ISO ke Pipe MTO nahi banega")
+        elif not pipe_line_file:
+            st.warning("Please Upload Line List In STEP 2 First - Bina Line List ke Size / Schedule nahi pata chalega")
+        else:
+            with st.spinner("Generating Pipe MTO - ISO se Length + Fitting gin raha hu..."):
+                pipe_mto_prompt = """You are a SENIOR Piping Engineer making PIPE MTO for PURCHASE. You NEVER guess. If not visible write - only. Do NOT use ** stars.
+                IMAGES ORDER: Image 1 = Isometric Drawing (MASTER for Length + Fitting), Image 2 = Line List (MASTER for Size / Schedule / MOC), Image 3 = P&ID (Cross Check), Image 4 = PMS (Flange / Bolt / Gasket Type)
+                SECTION A - PIPE:
+                1. Read Pipe Length from ISO - ISO me jo Length likhi hai wahi likho. Never guess Length from P&ID.
+                2. Pipe Quantity = Length in Meters. Add 5% Wastage / Cutting Allowance: Total Length = ISO Length x 1.05. Show both: ISO Length and Total Length with Wastage.
+                3. Pipe Weight: Weight (Kg) = Total Length (m) x Kg per Meter. Kg per Meter from Standard Table: Use this EXACT Table - 1 inch Sch 40 = 2.50 kg/m, 1.5 inch Sch 40 = 4.05 kg/m, 2 inch Sch 40 = 5.44 kg/m, 3 inch Sch 40 = 8.63 kg/m, 4 inch Sch 40 = 12.80 kg/m, 6 inch Sch 40 = 19.00 kg/m, 8 inch Sch 40 = 28.20 kg/m. For Sch 80: 1 inch = 3.20, 2 inch = 7.48, 3 inch = 11.29, 4 inch = 15.27, 6 inch = 28.26, 8 inch = 42.55 kg/m. For Sch 10: 1 inch = 1.70, 2 inch = 3.90, 4 inch = 8.50, 6 inch = 12.90 kg/m. If Schedule not in Line List, write - for Weight.
+                SECTION B - FITTINGS (ISO se gino):
+                4. Elbow 90 Deg, Elbow 45 Deg, Tee Equal, Tee Reducing, Reducer Concentric, Reducer Eccentric, Coupling, Union, Cap - Har Fitting ko ISO se alag-alag gino. Never guess. If ISO me nahi dikh raha to 0 ya - likho.
+                SECTION C - FLANGE / BOLT / GASKET:
+                5. Flange Count: Har Flanged Joint pe 2 Flange lagte hai. Flange = (Valve Flanged Joints x 2) + (Equipment Flanged Joints x 2) + (ISO me dikh rahe Flange Symbols x 1). If Flange not in ISO, write -.
+                6. Bolt Set: 1 Flange Pair = 1 Bolt Set. Bolt Set = Flange Pairs. Gasket = Flange Pairs. Bolt Material: If PMS given use PMS, else write A193 B7 / A194 2H Standard. Gasket: If PMS given use PMS, else Spiral Wound. If PMS not given and Flange not visible, write -.
+                SECTION D - SUPPORT:
+                7. Support Count: Support = Total Length / 3 Meters, Round Up. Example: 12.5m / 3 = 5 Supports. If Length not given, write -.
+                OUTPUT: MARKDOWN TABLE with columns: Sr No, Item Description, Item Type, Line Number, Size (NPS), Schedule, MOC, Specification / Standard, Unit, ISO Quantity, Wastage / Allowance, Total Quantity, Weight (Kg), Remarks.
+                RULES:
+                1. GROUPING: Same Item ko Group karo. Example: 4 Elbow 90 Deg 4 inch Sch 40 CS = 1 Row, Quantity 4 Nos.
+                2. If MOC / Schedule not in Line List, write - ONLY. Never invent CS, Sch 40.
+                3. If 2 ISO hai to alag-alag MTO do, Mix mat karo.
+                4. End me SUMMARY: Total Pipe Length (m), Total Pipe Weight (Kg), Total Elbow, Total Tee, Total Flange, Total Bolt Set, Total Gasket, Total Support.
+                """
+                parts = [{"text": pipe_mto_prompt}]
+                for f in [pipe_iso_file, pipe_line_file, pipe_pid_file, pipe_pms_file]:
+                    if f:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                if pipe_additional:
+                    for f in pipe_additional:
+                        b64, mime = compress_image(f)
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                models = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+                done = False
+                for model in models:
+                    try:
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                        r = requests.post(url, json={"contents": [{"parts": parts}]}, timeout=180)
+                        if r.status_code == 200:
+                            st.session_state.pipe_mto_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                            st.success(f"🎉 Pipe MTO Ready! Model: {model}")
+                            done = True
+                            break
+                        else:
+                            st.warning(f"{model} Failed Code: {r.status_code} - Trying Next...")
+                    except:
+                        st.warning(f"{model} Timed Out, Trying Next...")
+                if not done:
+                    st.error("Gemini Is Busy. Please Wait 2 Minutes And Try Again.")
+    if st.session_state.pipe_mto_text:
+        st.write("### 📏 RESULT - PIPE MTO (Purchase ke liye)")
+        st.write("🔴 Red = Data nahi mila, `-` hai | Length ISO se hi check karke Order karna")
+        df_pipe = parse_table(st.session_state.pipe_mto_text)
+        if df_pipe is not None:
+            show_table(df_pipe)
+            st.write(f"Total Different Items: {len(df_pipe)}")
+            st.download_button("📥 DOWNLOAD PIPE MTO EXCEL", data=df_pipe.to_csv(index=False).encode(), file_name="Aditya_Pipe_MTO.csv", mime="text/csv")
+        else:
+            st.write(clean_text(st.session_state.pipe_mto_text))
+
 with tab_iso:
     st.write("### 📐 STEP 1: Upload P&ID")
     st.write("📸 Clear HD Image - Blurry P&ID se ISO Check galat hoga")
@@ -511,7 +680,6 @@ with tab_iso:
         else:
             st.write(clean_text(st.session_state.iso_text))
 
-# ===== INSTRUMENT LIST =====
 with tab_inst:
     st.write("### 🎛️ STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image")
