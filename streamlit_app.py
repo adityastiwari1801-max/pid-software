@@ -5,53 +5,47 @@ from PIL import Image
 
 st.set_page_config(page_title="Piping Document Software - Aditya", layout="wide", page_icon="🏭")
 
+# ===== NAYA PROFESSIONAL UI =====
 st.markdown("""
 <style>
-    .stApp { background: #000000 !important; }
-    .main { background: #000000 !important; }
-    [data-testid="stHeader"] { background: #000000 !important; }
-    .block-container { padding-top: 35px !important; max-width: 100% !important; }
-    h1 { color: white !important; text-align: center !important; font-size: 40px !important; font-weight: 900 !important; line-height: 1.3 !important; margin-top: 15px !important; margin-bottom: 8px !important; padding: 10px 5px !important; white-space: normal !important; word-break: break-word !important; }
-    h2, h3 { color: #FFD700 !important; font-weight: 900 !important; }
-    p, label, span { color: #FFFFFF !important; font-weight: 600 !important; }
-    hr { border: 1px solid #222222 !important; }
-    div[data-testid="stTabs"] { background: #0A0A0A !important; padding: 12px !important; border-radius: 18px !important; border: 1px solid #222222 !important; }
-    div[data-testid="stTabs"] button { background: #111111 !important; color: #CCCCCC !important; font-size: 17px !important; font-weight: 800 !important; border-radius: 12px !important; padding: 12px 16px !important; text-transform: uppercase; border: 1px solid #222222 !important; }
-    div[data-testid="stTabs"] button:hover { background: #1A1A1A !important; color: white !important; border-color: #00E5FF !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] { background: #FFFFFF !important; color: black !important; font-weight: 900 !important; border: none !important; }
-    div[data-testid="stTabs"] button[aria-selected="true"] * { color: black !important; }
-    .stButton > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-size: 19px !important; font-weight: 900 !important; border-radius: 16px !important; height: 58px !important; border: 2px solid #FFFFFF !important; box-shadow: 0 0 15px rgba(255,255,255,0.35) !important; white-space: normal !important; }
-    .stButton > button * { color: #000000 !important; font-weight: 900 !important; }
-    .stButton > button p { color: #000000 !important; }
-    .stButton > button span { color: #000000 !important; }
-    .stButton > button:hover { background: #FFFFFF !important; background-color: #FFFFFF !important; }
-    .stButton > button:hover * { color: #000000 !important; }
-    div[data-testid="stDownloadButton"] > button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; font-weight: 900 !important; border-radius: 12px !important; border: 2px solid #FFFFFF !important; }
-    div[data-testid="stDownloadButton"] > button * { color: #000000 !important; }
-    div[data-testid="stFileUploader"] button { background: #FFFFFF !important; background-color: #FFFFFF !important; color: #000000 !important; border-radius: 10px !important; font-weight: 900 !important; border: none !important; }
-    div[data-testid="stFileUploader"] button * { color: #000000 !important; }
-    input[type="password"], input[type="text"] { background: #111111 !important; color: white !important; border: 1px solid #333333 !important; border-radius: 12px !important; }
-    div[data-testid="stFileUploader"] { background: #0A0A0A !important; border-radius: 18px !important; padding: 16px !important; border: 2px dashed #00E5FF !important; }
-    div[data-testid="stFileUploader"] * { color: white !important; font-weight: 700 !important; }
-    div[data-testid="stFileUploader"] section { background: #111111 !important; border-radius: 12px !important; }
-    div[data-testid="stFileUploader"] section button { background: #FFFFFF !important; color: #000000 !important; }
-    div[data-testid="stFileUploader"] section button * { color: #000000 !important; }
-    .stDataFrame { background: white; border-radius: 16px; overflow: hidden; border: 1px solid #222222; }
-    .stDataFrame * { color: black !important; }
-    div[data-testid="stAlert"] { background: #111111 !important; border: 1px solid #333333 !important; border-radius: 14px !important; }
-    div[data-testid="stAlert"] * { color: white !important; }
+    .stApp { background: #F2F4F7 !important; }
+    .main { background: #F2F4F7 !important; }
+    [data-testid="stHeader"] { background: #FFFFFF !important; border-bottom: 1px solid #E0E0E0 !important; }
+    .block-container { padding-top: 20px !important; max-width: 1200px !important; }
+    h1 { color: #0B2C4A !important; text-align: center !important; font-size: 34px !important; font-weight: 800 !important; line-height: 1.2 !important; }
+    h2, h3 { color: #0B2C4A !important; font-weight: 700 !important; font-size: 20px !important; }
+    p, label, span { color: #333333 !important; font-weight: 500 !important; font-size: 15px !important; }
+    .top-card { background: #FFFFFF; padding: 25px 20px; border-radius: 12px; border: 1px solid #D9DEE3; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .top-card h1 { margin: 0px !important; }
+    .top-card p { color: #5A6C7D !important; margin-top: 8px !important; }
+    div[data-testid="stTabs"] { background: #FFFFFF !important; padding: 10px !important; border-radius: 12px !important; border: 1px solid #D9DEE3 !important; }
+    div[data-testid="stTabs"] button { background: #F2F4F7 !important; color: #0B2C4A !important; font-size: 14px !important; font-weight: 700 !important; border-radius: 8px !important; padding: 10px 14px !important; border: 1px solid #E0E0E0 !important; }
+    div[data-testid="stTabs"] button[aria-selected="true"] { background: #0B2C4A !important; color: #FFFFFF !important; border: none !important; }
+    div[data-testid="stTabs"] button[aria-selected="true"] * { color: #FFFFFF !important; }
+    .stButton > button { background: #0B2C4A !important; color: #FFFFFF !important; font-size: 15px !important; font-weight: 700 !important; border-radius: 8px !important; height: 48px !important; border: none !important; box-shadow: none !important; }
+    .stButton > button * { color: #FFFFFF !important; }
+    .stButton > button:hover { background: #16456B !important; }
+    div[data-testid="stDownloadButton"] > button { background: #0E7A5F !important; color: #FFFFFF !important; font-weight: 700 !important; border-radius: 8px !important; border: none !important; }
+    div[data-testid="stDownloadButton"] > button * { color: #FFFFFF !important; }
+    div[data-testid="stFileUploader"] { background: #FFFFFF !important; border-radius: 10px !important; padding: 14px !important; border: 1px dashed #0B2C4A !important; }
+    div[data-testid="stFileUploader"] * { color: #333333 !important; }
+    div[data-testid="stFileUploader"] section button { background: #0B2C4A !important; color: #FFFFFF !important; }
+    .stDataFrame { background: white; border-radius: 10px; overflow: hidden; border: 1px solid #D9DEE3; }
+    .stDataFrame * { color: #222222 !important; }
+    input[type="password"], input[type="text"] { background: #FFFFFF !important; color: #222222 !important; border: 1px solid #C9D1D9 !important; border-radius: 8px !important; }
+    div[data-testid="stAlert"] { background: #FFFFFF !important; border: 1px solid #D9DEE3 !important; border-radius: 10px !important; }
+    div[data-testid="stAlert"] * { color: #333333 !important; }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("""
-<h1 style="text-align:center; font-size:42px; font-weight:900; line-height:1.2; color:white;">
-🏭 PIPING DOCUMENT<br>SOFTWARE
-<br>
-<span style="background:#FFD700; color:#000000; padding:6px 22px; border-radius:12px; font-size:38px; font-weight:900; display:inline-block; margin-top:10px; box-shadow:0 0 20px rgba(255,215,0,0.6);">BY ADITYA</span>
-</h1>
+<div class="top-card">
+    <h1>🏭 PIPING DOCUMENT SOFTWARE</h1>
+    <p style="font-size:18px; font-weight:700; color:#0B2C4A;">BY ADITYA</p>
+    <p>Flow | Line List | Equipment List | Valve List | ISO Checking | Instrument List</p>
+    <p style="font-size:13px; color:#888888;">Made for Engineers - P&ID se Direct Document</p>
+</div>
 """, unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#FFD700; font-size:19px;'><b>Smart P&ID - Flow, Line List, Equipment List, Valve List, ISO Checking & Instrument List | Made for Engineers</b></p>", unsafe_allow_html=True)
-st.markdown("---")
 
 st.write("### 🔑 Enter API Key")
 user_key = st.text_input("Paste Your Gemini API Key Here", type="password")
@@ -153,7 +147,6 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ===== LINE LIST - UPDATED WITH MASS CALCULATION FORMULA =====
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Line List Nahi Aayega")
@@ -177,8 +170,7 @@ with tab_line:
         else:
             with st.spinner("Generating Line List with Mass Calculation..."):
                 prompt = """You are a Piping Engineer. Extract complete Line List from P&ID + Mass Calculation Data Sheet in MARKDOWN TABLE with 16 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Remarks.
-
-                IMPORTANT - MASS CALCULATION FORMULA - DO NOT WRITE '-' :
+                IMPORTANT - MASS CALCULATION FORMULA - DO NOT WRITE '-':
                 1. Do NOT use ** stars. Plain text only.
                 2. FIRST read Mass Calculation Data Sheet. Take Mass Flow (kg/hr), Fluid Name, Operating Pressure, Operating Temperature from it.
                 3. IF Pressure / Temp / Line Size is MISSING, DO NOT write '-'. CALCULATE with this formula and write in Remarks how you calculated:
@@ -189,7 +181,7 @@ with tab_line:
                    - Design Pressure = Operating Pressure x 1.1 + 2 bar. If Operating missing, take 10 bar as base.
                    - Design Temperature = Operating Temperature + 20 Deg C. If Operating Temp missing, take 150 Deg C as base.
                    - Hydrotest Pressure = 1.5 x Design Pressure.
-                4. In Remarks column write: 'Taken from Mass Sheet' OR 'Calculated from Mass Flow 5000 kg/hr, Velocity 1.5 m/s' - so Manager knows source.
+                4. In Remarks column write: 'Taken from Mass Sheet' OR 'Calculated from Mass Flow 5000 kg/hr, Velocity 1.5 m/s'.
                 5. If multiple P&IDs, give SEPARATE Line List for each. Do NOT mix.
                 6. Do NOT invent Line Number. Only copy exact Line Number from P&ID.
                 """
@@ -488,4 +480,4 @@ with tab_inst:
             st.write(clean_text(st.session_state.inst_text))
 
 st.markdown("---")
-st.markdown("<p style='text-align:center; color:#888888;'>Made with ❤️ by <b style='color:white;'>ADITYA</b> | PIPING DOCUMENT SOFTWARE</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#888888; font-size:13px;'>Piping Document Software | Developed by ADITYA</p>", unsafe_allow_html=True)
