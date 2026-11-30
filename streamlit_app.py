@@ -94,7 +94,7 @@ def parse_table(text):
     if not rows: return None
     return pd.DataFrame(rows, columns=headers)
 
-# ===== RED HIGHLIGHT FOR DASH =====
+# ===== RED HIGHLIGHT - FIXED, NO ERROR =====
 def highlight_dash(val):
     if isinstance(val, str) and val.strip() in ["-", "–", "Not Visible", "NOT VISIBLE", "Not visible", ""]:
         return "background-color: #FF4444; color: white; font-weight: 700;"
@@ -105,8 +105,16 @@ def highlight_dash(val):
     return ""
 
 def show_table(df):
-    styled = df.style.applymap(highlight_dash)
-    st.dataframe(styled, use_container_width=True)
+    # FIXED: applymap hata diya, ab map use kar rahe hai. Agar fail ho to bina colour ke dikhayenge, crash nahi hoga.
+    try:
+        styled = df.style.map(highlight_dash)
+        st.dataframe(styled, use_container_width=True)
+    except Exception:
+        try:
+            styled2 = df.style.applymap(highlight_dash)
+            st.dataframe(styled2, use_container_width=True)
+        except Exception:
+            st.dataframe(df, use_container_width=True)
 
 if "result_text" not in st.session_state: st.session_state.result_text = ""
 if "flow_text" not in st.session_state: st.session_state.flow_text = ""
@@ -165,7 +173,7 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
 
-# ===== LINE LIST - FULL CALCULATION, NO GUESSING =====
+# ===== LINE LIST =====
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
     st.write("📸 Please Provide Clear HD Image - Blurry Photo Se Sahi Line List Nahi Aayega")
@@ -412,7 +420,7 @@ with tab_valve:
         else:
             st.write(clean_text(st.session_state.valve_text))
 
-# ===== ISO CHECKING - PRECISE VERSION =====
+# ===== ISO CHECKING =====
 with tab_iso:
     st.write("### 📐 STEP 1: Upload P&ID")
     st.write("📸 Clear HD Image - Blurry P&ID se ISO Check galat hoga")
