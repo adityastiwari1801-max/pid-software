@@ -5,7 +5,6 @@ from PIL import Image
 
 st.set_page_config(page_title="Piping Document Software - Aditya", layout="wide", page_icon="🏭")
 
-# PDF Function - Har Tab ke liye
 def create_pdf(df, title):
     try:
         from fpdf import FPDF
@@ -160,7 +159,6 @@ def show_table(df):
 for k in ["result_text","flow_text","equip_text","valve_text","iso_text","inst_text","valve_mto_text","pipe_mto_text"]:
     if k not in st.session_state: st.session_state[k] = ""
 
-# Helper to get count
 def get_count(txt):
     df = parse_table(txt) if txt else None
     return len(df) if df is not None else 0
@@ -169,7 +167,6 @@ tab_dash, tab_flow, tab_line, tab_equip, tab_valve, tab_mto, tab_pipe_mto, tab_i
 
 with tab_dash:
     st.write("### 📊 PROJECT DASHBOARD - Ek Nazar Me Sab Kuch")
-    st.write("Jitna kaam karoge, Dashboard apne aap update hoga. Client ko yehi dikhana hai.")
     line_c = get_count(st.session_state.result_text)
     equip_c = get_count(st.session_state.equip_text)
     valve_c = get_count(st.session_state.valve_text)
@@ -177,7 +174,6 @@ with tab_dash:
     vmto_c = get_count(st.session_state.valve_mto_text)
     pmto_c = get_count(st.session_state.pipe_mto_text)
     iso_c = get_count(st.session_state.iso_text)
-    # Dashboard Cards
     c1, c2, c3, c4 = st.columns(4)
     with c1: st.markdown(f'<div class="dash-card"><h2>{line_c}</h2><p>📋 TOTAL LINES</p></div>', unsafe_allow_html=True)
     with c2: st.markdown(f'<div class="dash-card"><h2>{equip_c}</h2><p>⚙️ TOTAL EQUIPMENT</p></div>', unsafe_allow_html=True)
@@ -201,14 +197,12 @@ with tab_dash:
         ["ISO Checking", iso_c, "Total Checks Done"],
     ], columns=["Document", "Count", "Remarks"])
     st.dataframe(summary, use_container_width=True)
-    # Progress
     total_docs = 7
     done_docs = sum([1 for x in [line_c, equip_c, valve_c, inst_c, vmto_c, pmto_c, iso_c] if x>0])
     st.write(f"### ✅ Project Completion: {done_docs} / {total_docs} Documents Done - {int(done_docs/total_docs*100)}%")
     st.progress(done_docs/total_docs)
     if done_docs == 7:
         st.success("🎉 Project 100% Complete! Ab Full PDF Download karo niche se.")
-    # Full Project PDF
     if st.button("📄 DOWNLOAD FULL PROJECT PDF - Sab Kuch Ek Saath", use_container_width=True):
         full_text = f"PIPING PROJECT SUMMARY - BY ADITYA\n\nTotal Lines: {line_c}\nTotal Equipment: {equip_c}\nTotal Valves: {valve_c}\nTotal Instruments: {inst_c}\nValve MTO Items: {vmto_c}\nPipe MTO Items: {pmto_c}\nISO Checks: {iso_c}\n\n--- LINE LIST ---\n{st.session_state.result_text}\n\n--- VALVE LIST ---\n{st.session_state.valve_text}\n\n--- VALVE MTO ---\n{st.session_state.valve_mto_text}\n\n--- PIPE MTO ---\n{st.session_state.pipe_mto_text}\n\n--- ISO CHECKING ---\n{st.session_state.iso_text}\n"
         pdf_bytes = create_text_pdf(full_text, "FULL PROJECT REPORT - ADITYA")
@@ -225,7 +219,7 @@ with tab_flow:
         elif not flow_pid_file: st.warning("Please Upload P&ID First")
         else:
             with st.spinner("Extracting Flow..."):
-                flow_prompt = "Look at these P&ID images and explain step-by-step FLOW in simple English. Do NOT use ** stars. If there are multiple P&IDs, give SEPARATE FLOW for each. Where does it start, which Equipment does it pass through, where does it end. If something is not visible, write - . Do NOT guess."
+                flow_prompt = "Look at these P&ID images and explain step-by-step FLOW in simple English. Do NOT use ** stars. If there are multiple P&IDs, give SEPARATE FLOW for each. Where does it start, which Equipment does it pass through, where does it end. If something is not visible, write - . Do NOT guess. For FROM-TO, always write FROM Equipment TO Equipment, never write / - . If TO is on next page write TO CONTINUED - PAGE 2."
                 parts = [{"text": flow_prompt}]
                 b64, mime = compress_image(flow_pid_file)
                 parts.append({"inline_data": {"mime_type": mime, "data": b64}})
@@ -248,7 +242,6 @@ with tab_flow:
         st.write("### 🌊 FLOW - From Start To End")
         st.info(st.session_state.flow_text)
         st.download_button("📄 DOWNLOAD FLOW PDF", data=create_text_pdf(st.session_state.flow_text, "FLOW REPORT - ADITYA"), file_name="Aditya_Flow.pdf", mime="application/pdf")
-        st.download_button("📥 DOWNLOAD FLOW EXCEL / TEXT", data=st.session_state.flow_text.encode(), file_name="Aditya_Flow.txt", mime="text/plain")
 
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
@@ -264,9 +257,9 @@ with tab_line:
         else:
             with st.spinner("Generating Line List..."):
                 if datasheet_file:
-                    prompt = """You are a Piping Engineer. Mass Calculation Data Sheet IS GIVEN. So CALCULATE. Do NOT guess any other data. Extract complete Line List in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks. FORMULAS: Density Water=1000, Toluene=867, Steam=5-10, Air=1.2. Q = Mass/(rho*3600). V Liquid=1.5, Steam=20, Gas=15. D=sqrt(4Q/(3.14*V)). Select Nearest NPS. Velocity Check Liquid >3 HIGH, else OK. Design Pressure = Op*1.1+2. Design Temp = Op+20. Hydrotest=1.5*Design. Barlow t=(P*D)/(2*S*E+P*Y). S CS=138, SS=115. Schedule t<=2.8 Sch10, <=3.9 Sch40, <=5.5 Sch80, >5.5 Sch160. Pressure Drop Darcy f=0.02 CS, 0.015 SS. Insulation <50 -, 50-100=50mm, 100-200=75mm, >200=100mm. NO-GUESS: If not in docs write - only. Do NOT use ** stars."""
+                    prompt = """You are a Piping Engineer. Mass Calculation Data Sheet IS GIVEN. So CALCULATE. Do NOT guess any other data. Extract complete Line List in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks. FROM-TO SPECIAL RULE - FOLLOW 100%: 1. From-To ko kabhi / - mat likho. 2. Line ko START se END tak FOLLOW karo. FROM = jaha se Line nikli, TO = jaha jaake khatam hui. 3. Agar Line P&ID ke bahar ja rahi hai aur likha hai TO PAGE 2 / CONTINUED, to likho FROM CWS HEADER TO CONTINUED - PAGE 2. 4. Agar Equipment me ja rahi hai to TAG likho - Example FROM CWS HEADER TO REACTOR R-101. 5. Agar Header me mil rahi hai to likho FROM PUMP P-101 TO CWS HEADER. 6. Agar bilkul TO nahi dikh raha to likho FROM CWS HEADER TO NOT VISIBLE - CHECK P&ID. Sirf - mat likho. FORMULAS: Density Water=1000, Toluene=867, Steam=5-10, Air=1.2. Q=Mass/(rho*3600). V Liquid=1.5, Steam=20, Gas=15. D=sqrt(4Q/(3.14*V)). Select Nearest NPS. Velocity Check Liquid >3 HIGH, else OK. Design Pressure=Op*1.1+2. Design Temp=Op+20. Hydrotest=1.5*Design. Barlow t=(P*D)/(2*S*E+P*Y). S CS=138, SS=115. Schedule t<=2.8 Sch10, <=3.9 Sch40, <=5.5 Sch80, >5.5 Sch160. Pressure Drop Darcy f=0.02 CS, 0.015 SS. Insulation <50 -, 50-100=50mm, 100-200=75mm, >200=100mm. NO-GUESS: If not in docs write - only. Do NOT use ** stars."""
                 else:
-                    prompt = """You are a Piping Engineer. ONLY P&ID GIVEN. DO NOT CALCULATE. Extract Line List in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks. STRICT: Only copy what is in P&ID. If not written write - ONLY. Do NOT guess. Do NOT use ** stars."""
+                    prompt = """You are a Piping Engineer. ONLY P&ID GIVEN. DO NOT CALCULATE. Extract Line List in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks. FROM-TO SPECIAL RULE - FOLLOW 100%: 1. From-To ko kabhi / - mat likho. 2. Line ko START se END tak FOLLOW karo. FROM = jaha se Line nikli, TO = jaha jaake khatam hui. 3. Agar Line P&ID ke bahar ja rahi hai aur likha hai TO PAGE 2 / CONTINUED, to likho FROM CWS HEADER TO CONTINUED - PAGE 2. 4. Agar Equipment me ja rahi hai to TAG likho - Example FROM CWS HEADER TO REACTOR R-101, FROM TOLUENE HEADER TO PUMP P-101. 5. Agar Header me mil rahi hai to likho FROM PUMP P-101 TO CWS HEADER. 6. Agar bilkul TO nahi dikh raha to likho FROM CWS HEADER TO NOT VISIBLE - CHECK P&ID. Sirf - mat likho. 7. Har Line ka From-To alag-alag likho. STRICT: Only copy what is in P&ID. If Pressure / Temp / Material not written write - ONLY. Do NOT use ** stars."""
                 parts=[{"text": prompt}]
                 for f in [pid_file, datasheet_file]:
                     if f:
@@ -303,7 +296,7 @@ with tab_equip:
         elif not equip_pid_file: st.warning("Please Upload P&ID First")
         else:
             with st.spinner("Extracting..."):
-                equip_prompt = """You are a Piping Engineer. Extract EQUIPMENT LIST in MARKDOWN TABLE with columns: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Pump Head (m) + Power (kW), Tank / Vessel Volume (Liters), Heat Exchanger Duty (kW), Calculation Basis, Remarks. If Data Sheet given CALCULATE: Head=(Dp-Sp)*10.2/SG, Power=(Mass/3600*Head*9.81)/0.65, Volume=3.14*(D/2)^2*H*1000, Duty=Mass*Cp*(T1-T2). If not given write - . NO-GUESS. Do NOT use ** stars."""
+                equip_prompt = """You are a Piping Engineer. Extract EQUIPMENT LIST in MARKDOWN TABLE: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Pump Head (m) + Power (kW), Tank / Vessel Volume (Liters), Heat Exchanger Duty (kW), Calculation Basis, Remarks. If Data Sheet given CALCULATE: Head=(Dp-Sp)*10.2/SG, Power=(Mass/3600*Head*9.81)/0.65, Volume=3.14*(D/2)^2*H*1000, Duty=Mass*Cp*(T1-T2). If not given write -. NO-GUESS. Do NOT use ** stars. For FROM-TO always write FROM Equipment TO Equipment, never / -."""
                 parts=[{"text": equip_prompt}]
                 for f in [equip_pid_file, equip_ds_file]:
                     if f:
@@ -339,7 +332,7 @@ with tab_valve:
         elif not valve_pid_file: st.warning("Please Upload P&ID First")
         else:
             with st.spinner("Extracting..."):
-                valve_prompt = """You are a Piping Engineer. Extract VALVE LIST in MARKDOWN TABLE with columns: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Cv Value, Valve Size Check, Calculation Basis, Remarks. If Data Sheet given CALCULATE Cv: Liquid Cv=Q(GPM)/sqrt(DeltaP psi). If not given Cv=-. NO-GUESS. GD SKIP. Only BV,GV,GLV,BFV,CV,CHV,PLV,NDV,PSV,PCV. Do NOT use ** stars."""
+                valve_prompt = """You are a Piping Engineer. Extract VALVE LIST in MARKDOWN TABLE: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Cv Value, Valve Size Check, Calculation Basis, Remarks. If Data Sheet given CALCULATE Cv: Liquid Cv=Q(GPM)/sqrt(DeltaP psi). If not given Cv=-. NO-GUESS. GD SKIP. Only BV,GV,GLV,BFV,CV,CHV,PLV,NDV,PSV,PCV. Do NOT use ** stars."""
                 parts=[{"text": valve_prompt}]
                 for f in [valve_pid_file, valve_ds_file]:
                     if f:
@@ -455,7 +448,7 @@ with tab_iso:
         elif not iso_valve_file: st.warning("Valve List Compulsory hai")
         else:
             with st.spinner("PRECISE Checking..."):
-                iso_prompt = """You are a SENIOR Piping Checker. NEVER guess. If not visible write - only. Images: 1=P&ID MASTER, 2=ISO, 3=Line List, 4=Valve List. HAR VALVE ALAG ROW. Har Valve ke liye 2 Row: (A) Valve Tag Check, (B) Valve Type+Size Check. MISSING if in List not in ISO, EXTRA if in ISO not in List. Pehle 6 General Check: Line Number, Line Size, From-To, Flow Direction, Flange/Fitting, Support/Slope/Drain. OUTPUT MARKDOWN TABLE: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Remarks / Action Required. Status OK/MISMATCH/MISSING/EXTRA. Do NOT use ** stars. End SUMMARY Total, OK, MISMATCH, MISSING, EXTRA, -. APPROVED YA REJECT."""
+                iso_prompt = """You are a SENIOR Piping Checker. NEVER guess. If not visible write - only. Images: 1=P&ID MASTER, 2=ISO, 3=Line List, 4=Valve List. HAR VALVE ALAG ROW. Har Valve ke liye 2 Row: (A) Valve Tag Check, (B) Valve Type+Size Check. MISSING if in List not in ISO, EXTRA if in ISO not in List. Pehle 6 General Check: Line Number, Line Size, From-To, Flow Direction, Flange/Fitting, Support/Slope/Drain. For From-To always write FROM Equipment TO Equipment, never / -. OUTPUT MARKDOWN TABLE: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Remarks / Action Required. Status OK/MISMATCH/MISSING/EXTRA. Do NOT use ** stars. End SUMMARY Total, OK, MISMATCH, MISSING, EXTRA, -. APPROVED YA REJECT."""
                 parts=[{"text": iso_prompt}]
                 for f in [iso_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
                     if f:
@@ -519,10 +512,8 @@ with tab_inst:
 
 with tab_calc:
     st.write("### 🧮 AUTO CALCULATION - 100% Accurate - Bina AI ke - Python Formula se")
-    st.write("Ye AI nahi hai, ye Pure Formula hai. Isliye 100% sahi hoga. Interview me bhi yehi Formula puchte hai.")
     calc_type = st.selectbox("Kya Calculate Karna Hai?", ["Pipe Size from Flow", "Pipe Weight + Length", "Pump Head + Power", "Pressure Drop + Velocity", "Tank Volume", "Valve Cv"])
     if calc_type == "Pipe Size from Flow":
-        st.write("#### 1. Pipe Size from Flow")
         mass = st.number_input("Mass Flow (kg/hr)", value=10000.0)
         rho = st.number_input("Density (kg/m3) - Water 1000, Toluene 867", value=1000.0)
         fluid = st.selectbox("Fluid Type", ["Liquid", "Steam", "Gas"])
@@ -533,12 +524,10 @@ with tab_calc:
         D_inch = D*39.37
         st.success(f"Volumetric Flow Q = {Q:.5f} m3/s | Design Velocity = {V_des} m/s | Calculated Dia = {D*1000:.1f} mm = {D_inch:.2f} inch")
         st.info("Nearest Standard NPS: 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10 inch me se bada wala lo.")
-        # Auto PDF
         calc_df = pd.DataFrame([["Pipe Size", f"{D_inch:.2f} inch", f"Q={Q:.5f} m3/s, V={V_des} m/s"]], columns=["Calculation","Result","Basis"])
         st.dataframe(calc_df, use_container_width=True)
         st.download_button("📄 DOWNLOAD CALC PDF", data=create_pdf(calc_df, "PIPE SIZE CALC - ADITYA"), file_name="Pipe_Size_Calc.pdf", mime="application/pdf")
     elif calc_type == "Pipe Weight + Length":
-        st.write("#### 2. Pipe Weight + Length")
         length = st.number_input("ISO Length (Meter)", value=12.5)
         size = st.selectbox("Pipe Size", ["1 inch","1.5 inch","2 inch","3 inch","4 inch","6 inch","8 inch"])
         sch = st.selectbox("Schedule", ["Sch 10","Sch 40","Sch 80"])
@@ -552,7 +541,6 @@ with tab_calc:
         st.dataframe(calc_df, use_container_width=True)
         st.download_button("📄 DOWNLOAD CALC PDF", data=create_pdf(calc_df, "PIPE WEIGHT CALC - ADITYA"), file_name="Pipe_Weight_Calc.pdf", mime="application/pdf")
     elif calc_type == "Pump Head + Power":
-        st.write("#### 3. Pump Head + Power")
         dp = st.number_input("Discharge Pressure (bar)", value=8.0)
         sp = st.number_input("Suction Pressure (bar)", value=2.0)
         sg = st.number_input("Specific Gravity", value=1.0)
@@ -564,7 +552,6 @@ with tab_calc:
         st.dataframe(calc_df, use_container_width=True)
         st.download_button("📄 DOWNLOAD CALC PDF", data=create_pdf(calc_df, "PUMP CALC - ADITYA"), file_name="Pump_Calc.pdf", mime="application/pdf")
     elif calc_type == "Pressure Drop + Velocity":
-        st.write("#### 4. Pressure Drop + Velocity")
         import math
         qm = st.number_input("Mass Flow (kg/hr)", value=10000.0)
         rho2 = st.number_input("Density", value=1000.0)
@@ -581,7 +568,6 @@ with tab_calc:
         st.dataframe(calc_df, use_container_width=True)
         st.download_button("📄 DOWNLOAD CALC PDF", data=create_pdf(calc_df, "PRESSURE DROP CALC - ADITYA"), file_name="PressureDrop_Calc.pdf", mime="application/pdf")
     elif calc_type == "Tank Volume":
-        st.write("#### 5. Tank Volume")
         import math
         dia_t = st.number_input("Tank Dia (Meter)", value=2.0)
         h_t = st.number_input("Tank Height (Meter)", value=3.0)
@@ -591,7 +577,6 @@ with tab_calc:
         st.dataframe(calc_df, use_container_width=True)
         st.download_button("📄 DOWNLOAD CALC PDF", data=create_pdf(calc_df, "TANK VOLUME CALC - ADITYA"), file_name="Tank_Calc.pdf", mime="application/pdf")
     elif calc_type == "Valve Cv":
-        st.write("#### 6. Valve Cv")
         import math
         q_gpm = st.number_input("Flow Q (GPM)", value=100.0)
         dp_psi = st.number_input("Pressure Drop Delta P (psi)", value=5.0)
