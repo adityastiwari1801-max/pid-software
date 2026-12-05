@@ -112,11 +112,29 @@ if api_key and st.button("🔍 Check - Which Model Is Available For My Key?"):
     except Exception as e:
         st.error(f"Check Failed: {e}")
 
-# SIMPLE - Har Tab me apna 1 Box, koi Plus nahi, koi Upar wala Box nahi
+# ========== FINAL FIX: FILE SAVE IN MEMORY - RELOAD PAR BHI GAYAB NAHI HOGA ==========
 def pid_box(label, key):
     f = st.file_uploader(label, type=["jpg","png","jpeg","pdf"], key=key)
-    if f: st.success(f"✅ P&ID Received: {f.name}")
-    return f
+    # 1. Nayi file aayi to memory me save kar lo
+    if f is not None:
+        try:
+            f.seek(0)
+            data = f.read()
+            f.seek(0)
+            st.session_state[f"pid_bytes_{key}"] = data
+            st.session_state[f"pid_name_{key}"] = f.name
+            st.session_state[f"pid_type_{key}"] = f.type
+        except: pass
+        st.success(f"✅ P&ID Saved: {f.name} - Ab Generate Dabao")
+        return f
+    # 2. Agar uploader khali dikhe par pehle save hui thi to wahi wapas do - YAHI FIX HAI
+    if f"pid_bytes_{key}" in st.session_state:
+        b = io.BytesIO(st.session_state[f"pid_bytes_{key}"])
+        b.name = st.session_state.get(f"pid_name_{key}", "P&ID")
+        b.type = st.session_state.get(f"pid_type_{key}", "image/jpeg")
+        st.success(f"✅ P&ID Saved Hai: {b.name} - Ab Generate Dabao")
+        return b
+    return None
 
 def compress_image(file):
     try:
@@ -125,12 +143,15 @@ def compress_image(file):
         img.thumbnail((1200, 1200))
         buf = io.BytesIO()
         img.convert("RGB").save(buf, format="JPEG", quality=75)
+        file.seek(0)
         return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
     except:
         try: file.seek(0)
         except: pass
         try:
-            return base64.b64encode(file.read()).decode(), getattr(file, "type", "application/pdf") or "application/pdf"
+            data = file.read()
+            file.seek(0)
+            return base64.b64encode(data).decode(), getattr(file, "type", "application/pdf") or "application/pdf"
         except:
             return "", "image/jpeg"
 
@@ -224,7 +245,7 @@ with tab_flow:
     flow_pid = pid_box("Upload P&ID Here For Flow", "flow_pid")
     if st.button("🚀 SHOW FLOW", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not flow_pid: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not flow_pid: st.warning("Please Upload P&ID First - Isi Box Me")
         else:
             with st.spinner("Extracting Flow..."):
                 flow_prompt = "Look at this P&ID image and explain step-by-step FLOW in simple English. Do NOT use ** stars. Where does it start, which Equipment does it pass through, where does it end. If something is not visible, write - . Do NOT guess. For FROM-TO, always write FROM Equipment TO Equipment, never write / - . If TO is on next page write TO CONTINUED - PAGE 2."
@@ -255,7 +276,7 @@ with tab_line:
     if datasheet_file: st.success("✅ Mass Sheet Received!")
     if st.button("⚡ Generate"):
         if not api_key: st.error("Please Enter API Key First")
-        elif not pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not pid_file: st.warning("Please Upload P&ID First - Isi Box Me")
         else:
             with st.spinner("Generating Line List..."):
                 if datasheet_file:
@@ -291,7 +312,7 @@ with tab_equip:
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
     if st.button("⚙️ SHOW EQUIPMENT LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not equip_pid: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not equip_pid: st.warning("Please Upload P&ID First - Isi Box Me")
         else:
             with st.spinner("Extracting..."):
                 equip_prompt = """You are a Piping Engineer. Extract EQUIPMENT LIST in MARKDOWN TABLE: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Pump Head (m) + Power (kW), Tank / Vessel Volume (Liters), Heat Exchanger Duty (kW), Calculation Basis, Remarks. If Data Sheet given CALCULATE: Head=(Dp-Sp)*10.2/SG, Power=(Mass/3600*Head*9.81)/0.65, Volume=3.14*(D/2)^2*H*1000, Duty=Mass*Cp*(T1-T2). If not given write -. NO-GUESS. Do NOT use ** stars. For FROM-TO always write FROM Equipment TO Equipment, never / -."""
@@ -323,7 +344,7 @@ with tab_valve:
     valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
     if st.button("🔧 SHOW VALVE LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not valve_pid: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not valve_pid: st.warning("Please Upload P&ID First - Isi Box Me")
         else:
             with st.spinner("Extracting..."):
                 valve_prompt = """You are a Piping Engineer. Extract VALVE LIST in MARKDOWN TABLE: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Cv Value, Valve Size Check, Calculation Basis, Remarks. If Data Sheet given CALCULATE Cv: Liquid Cv=Q(GPM)/sqrt(DeltaP psi). If not given Cv=-. NO-GUESS. GD SKIP. Only BV,GV,GLV,BFV,CV,CHV,PLV,NDV,PSV,PCV. Do NOT use ** stars."""
@@ -355,7 +376,7 @@ with tab_mto:
     mto_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="mto_ds")
     if st.button("🧾 GENERATE VALVE MTO", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not mto_pid: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not mto_pid: st.warning("Please Upload P&ID First - Isi Box Me")
         else:
             with st.spinner("Generating Valve MTO..."):
                 mto_prompt = """You are a SENIOR Piping Engineer making VALVE MTO for PURCHASE. NEVER guess. If not visible write - only. Do NOT use ** stars. GROUPING MANDATORY: Group valves IDENTICAL in Type+Size+Rating+MOC+End Connection+Service. OUTPUT MARKDOWN TABLE: Sr No, Item Code, Valve Type, Line Size (NPS), Pressure Rating / Class, MOC - Body / Trim, End Connection, Service / Fluid, Valve Tags Included, Quantity (Nos), Standard / Spec, Actuation, Remarks. GD SKIP. Quantity = Count of Tags. Item Code like BV-4-150-CS-FLG. End SUMMARY Total Items, Total Qty."""
@@ -427,7 +448,7 @@ with tab_iso:
     iso_valve_file = st.file_uploader("Insert Valve List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_valve")
     if st.button("📐 CHECK ISO vs P&ID - PRECISE CHECK", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not iso_pid: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not iso_pid: st.warning("Please Upload P&ID First - Isi Box Me")
         elif not iso_drawing_file: st.warning("Please Upload ISO First")
         elif not iso_line_file: st.warning("Line List Compulsory hai")
         elif not iso_valve_file: st.warning("Valve List Compulsory hai")
@@ -462,7 +483,7 @@ with tab_inst:
     inst_ds_file = st.file_uploader("Upload Instrument Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="inst_ds")
     if st.button("🎛️ SHOW INSTRUMENT LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not inst_pid: st.warning("Please Upload P&ID First - Upar Wale Box Me")
+        elif not inst_pid: st.warning("Please Upload P&ID First - Isi Box Me")
         else:
             with st.spinner("Extracting..."):
                 inst_prompt = """You are an Instrument Engineer. Extract INSTRUMENT LIST in MARKDOWN TABLE: Sr No, Instrument Tag No, Instrument Type, Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Orifice Size (mm), Control Valve Opening (%), Calculation Basis, Remarks. If Data Sheet given CALCULATE Orifice d=12.7*sqrt(Q/(C*sqrt(DeltaP/rho))) C=0.61, Opening=(Actual/Max)*100. If not given write -. GD SKIP. Only PT,TT,FT,LT,PIC,TIC,FIC,LIC,PG,TG,LG,PS,TS,FS,LS,PSV,PCV. Do NOT use ** stars."""
