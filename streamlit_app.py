@@ -112,72 +112,18 @@ if api_key and st.button("🔍 Check - Which Model Is Available For My Key?"):
     except Exception as e:
         st.error(f"Check Failed: {e}")
 
-# ========== FIX: SHARED P&ID + PLUS LOGIC ==========
-# Ek tab me dala to sab tab me chalega - isliye Upload First dobara nahi bolega
-for _k in ["shared_pid_bytes","shared_pid_name","shared_pid_type"]:
-    if _k not in st.session_state: st.session_state[_k] = None
-for _k in ["show_flow_add","show_line_add","show_equip_add","show_valve_add","show_mto_add","show_pipe_add","show_iso_add","show_inst_add"]:
-    if _k not in st.session_state: st.session_state[_k] = False
-
-def save_shared_pid(file):
-    # File ko bytes me save karo taaki tab badalne par bhi rahe
-    if file is not None:
-        try:
-            file.seek(0)
-            st.session_state["shared_pid_bytes"] = file.read()
-            st.session_state["shared_pid_name"] = file.name
-            st.session_state["shared_pid_type"] = file.type
-            file.seek(0)
-        except: pass
-
-def get_effective_pid(tab_file):
-    # 1. Is tab ki file hai to wahi lo, 2. Nahi hai to shared wali lo
-    if tab_file is not None:
-        save_shared_pid(tab_file)
-        return tab_file
-    if st.session_state.get("shared_pid_bytes"):
-        return io.BytesIO(st.session_state["shared_pid_bytes"])
-    return None
-
-def pid_uploader_with_plus(label, tab_key, show_key, main_key):
-    # Sirf 1st box dikhega + Plus button. Plus dabane par hi Additional khulega
-    c1, c2 = st.columns([10, 1])
-    with c1:
-        f = st.file_uploader(label, type=["jpg","png","jpeg","pdf"], key=main_key)
-    with c2:
-        st.write("")
-        if st.button("＋", key=tab_key):
-            st.session_state[show_key] = True
-    # Effective file - is tab ya shared
-    eff = get_effective_pid(f)
-    if eff is not None and f is None:
-        st.success(f"✅ P&ID Received: {st.session_state.get('shared_pid_name','')}")
-    elif f is not None:
-        st.success("✅ P&ID Received!")
-    # Additional sirf Plus dabane par
-    add_files = []
-    if st.session_state.get(show_key, False):
-        add_files = st.file_uploader("Additional P&ID", type=["jpg","png","jpeg","pdf"], key=main_key+"_add", accept_multiple_files=True)
-        if add_files:
-            st.success(f"✅ {len(add_files)} Additional P&ID Received!")
-        if st.button("✕ Close Additional", key=tab_key+"_close"):
-            st.session_state[show_key] = False
-            st.rerun()
-    return eff, add_files
+# ========== FIX: SINGLE MAIN P&ID - NO PLUS, NO ADDITIONAL ==========
+# Ab P&ID sirf yaha ek baar dalna hai. Tab badalne par gayab nahi hoga.
+st.write("### 📄 MAIN P&ID - Ek Baar Upload Karo, Sab Tab Me Chalega")
+main_pid_file = st.file_uploader("Upload P&ID Photo / PDF - Yahi Ek Box Hai", type=["jpg","png","jpeg","pdf"], key="main_pid_global")
+if main_pid_file:
+    st.success(f"✅ P&ID Received: {main_pid_file.name} - Ab kisi bhi Tab me Generate dabao")
+else:
+    st.info("👆 Pehle Yaha P&ID Upload Karo, Fir Neeche Kisi Bhi Tab Me Jao")
 
 def compress_image(file):
     try:
-        # BytesIO ya UploadedFile dono handle kare
-        if isinstance(file, io.BytesIO):
-            file.seek(0)
-            data = file.read()
-            file.seek(0)
-            # PIL ke liye temp
-            img = Image.open(io.BytesIO(data))
-            img.thumbnail((1200, 1200))
-            buf = io.BytesIO()
-            img.convert("RGB").save(buf, format="JPEG", quality=75)
-            return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
+        file.seek(0)
         img = Image.open(file)
         img.thumbnail((1200, 1200))
         buf = io.BytesIO()
@@ -189,9 +135,7 @@ def compress_image(file):
         try:
             return base64.b64encode(file.read()).decode(), getattr(file, "type", "application/pdf") or "application/pdf"
         except:
-            # BytesIO fallback
-            d = st.session_state.get("shared_pid_bytes", b"")
-            return base64.b64encode(d).decode(), "image/jpeg"
+            return "", "image/jpeg"
 
 def clean_text(t):
     if not isinstance(t, str): return t
@@ -279,21 +223,17 @@ with tab_dash:
         st.download_button("📥 CLICK TO DOWNLOAD FULL PDF", data=pdf_bytes, file_name="Aditya_Full_Project.pdf", mime="application/pdf")
 
 with tab_flow:
-    st.write("### 🌊 Upload P&ID For Flow")
-    flow_pid_file, flow_additional = pid_uploader_with_plus("Insert P&ID Here For Flow", "flow_plus", "show_flow_add", "flow_pid")
+    st.write("### 🌊 FLOW - Upar Wala P&ID Use Hoga")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     if st.button("🚀 SHOW FLOW", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not flow_pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         else:
             with st.spinner("Extracting Flow..."):
-                flow_prompt = "Look at these P&ID images and explain step-by-step FLOW in simple English. Do NOT use ** stars. If there are multiple P&IDs, give SEPARATE FLOW for each. Where does it start, which Equipment does it pass through, where does it end. If something is not visible, write - . Do NOT guess. For FROM-TO, always write FROM Equipment TO Equipment, never write / - . If TO is on next page write TO CONTINUED - PAGE 2."
+                flow_prompt = "Look at this P&ID image and explain step-by-step FLOW in simple English. Do NOT use ** stars. Where does it start, which Equipment does it pass through, where does it end. If something is not visible, write - . Do NOT guess. For FROM-TO, always write FROM Equipment TO Equipment, never write / - . If TO is on next page write TO CONTINUED - PAGE 2."
                 parts = [{"text": flow_prompt}]
-                b64, mime = compress_image(flow_pid_file)
+                b64, mime = compress_image(main_pid_file)
                 parts.append({"inline_data": {"mime_type": mime, "data": b64}})
-                if flow_additional:
-                    for f in flow_additional:
-                        b642, mime2 = compress_image(f)
-                        parts.append({"inline_data": {"mime_type": mime2, "data": b642}})
                 models = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
                 done=False
                 for model in models:
@@ -311,14 +251,14 @@ with tab_flow:
         st.download_button("📄 DOWNLOAD FLOW PDF", data=create_text_pdf(st.session_state.flow_text, "FLOW REPORT - ADITYA"), file_name="Aditya_Flow.pdf", mime="application/pdf")
 
 with tab_line:
-    st.write("### 📋 STEP 1: Upload P&ID")
-    pid_file, line_additional = pid_uploader_with_plus("Upload P&ID Photo / PDF", "line_plus", "show_line_add", "pid")
+    st.write("### 📋 LINE LIST - Upar Wala P&ID Use Hoga")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     st.write("### 📄 STEP 2: Upload Mass Calculation Data Sheet (Optional)")
     datasheet_file = st.file_uploader("Upload Mass Calculation Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
     if datasheet_file: st.success("✅ Mass Sheet Received!")
     if st.button("⚡ Generate"):
         if not api_key: st.error("Please Enter API Key First")
-        elif not pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         else:
             with st.spinner("Generating Line List..."):
                 if datasheet_file:
@@ -326,11 +266,8 @@ with tab_line:
                 else:
                     prompt = """You are a Piping Engineer. ONLY P&ID GIVEN. DO NOT CALCULATE. Extract Line List in MARKDOWN TABLE with 20 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity (m/s) + Velocity Check, Pressure Drop (bar/100m), Pipe Schedule / Thickness, Corrosion Allowance, Insulation Type and Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Pipe Schedule, Calculation Basis, Remarks. FROM-TO SPECIAL RULE - FOLLOW 100%: 1. From-To ko kabhi / - mat likho. 2. Line ko START se END tak FOLLOW karo. FROM = jaha se Line nikli, TO = jaha jaake khatam hui. 3. Agar Line P&ID ke bahar ja rahi hai aur likha hai TO PAGE 2 / CONTINUED, to likho FROM CWS HEADER TO CONTINUED - PAGE 2. 4. Agar Equipment me ja rahi hai to TAG likho - Example FROM CWS HEADER TO REACTOR R-101, FROM TOLUENE HEADER TO PUMP P-101. 5. Agar Header me mil rahi hai to likho FROM PUMP P-101 TO CWS HEADER. 6. Agar bilkul TO nahi dikh raha to likho FROM CWS HEADER TO NOT VISIBLE - CHECK P&ID. Sirf - mat likho. 7. Har Line ka From-To alag-alag likho. STRICT: Only copy what is in P&ID. If Pressure / Temp / Material not written write - ONLY. Do NOT use ** stars."""
                 parts=[{"text": prompt}]
-                for f in [pid_file, datasheet_file]:
+                for f in [main_pid_file, datasheet_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if line_additional:
-                    for f in line_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.8-flash","gemini-3.5-flash-lite","gemini-3.6-flash"]
                 done=False
@@ -352,21 +289,18 @@ with tab_line:
         else: st.write(clean_text(st.session_state.result_text))
 
 with tab_equip:
-    st.write("### ⚙️ STEP 1: Upload P&ID")
-    equip_pid_file, equip_additional = pid_uploader_with_plus("Insert P&ID Here For Equipment List", "equip_plus", "show_equip_add", "equip_pid")
+    st.write("### ⚙️ EQUIPMENT LIST - Upar Wala P&ID Use Hoga")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
     if st.button("⚙️ SHOW EQUIPMENT LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not equip_pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         else:
             with st.spinner("Extracting..."):
                 equip_prompt = """You are a Piping Engineer. Extract EQUIPMENT LIST in MARKDOWN TABLE: Sr No, Equipment Tag No, Equipment Name / Type, Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Material of Construction (MOC), Capacity / Size, Pump Head (m) + Power (kW), Tank / Vessel Volume (Liters), Heat Exchanger Duty (kW), Calculation Basis, Remarks. If Data Sheet given CALCULATE: Head=(Dp-Sp)*10.2/SG, Power=(Mass/3600*Head*9.81)/0.65, Volume=3.14*(D/2)^2*H*1000, Duty=Mass*Cp*(T1-T2). If not given write -. NO-GUESS. Do NOT use ** stars. For FROM-TO always write FROM Equipment TO Equipment, never / -."""
                 parts=[{"text": equip_prompt}]
-                for f in [equip_pid_file, equip_ds_file]:
+                for f in [main_pid_file, equip_ds_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if equip_additional:
-                    for f in equip_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"]
                 done=False
@@ -387,21 +321,18 @@ with tab_equip:
         else: st.write(clean_text(st.session_state.equip_text))
 
 with tab_valve:
-    st.write("### 🔧 STEP 1: Upload P&ID")
-    valve_pid_file, valve_additional = pid_uploader_with_plus("Insert P&ID Here For Valve List", "valve_plus", "show_valve_add", "valve_pid")
+    st.write("### 🔧 VALVE LIST - Upar Wala P&ID Use Hoga")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
     if st.button("🔧 SHOW VALVE LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not valve_pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         else:
             with st.spinner("Extracting..."):
                 valve_prompt = """You are a Piping Engineer. Extract VALVE LIST in MARKDOWN TABLE: Sr No, Valve Tag No, Valve Type, Line Number, Line Size (NPS), Service / Fluid, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Pressure Rating / Class, Material of Construction (MOC), End Connection, Cv Value, Valve Size Check, Calculation Basis, Remarks. If Data Sheet given CALCULATE Cv: Liquid Cv=Q(GPM)/sqrt(DeltaP psi). If not given Cv=-. NO-GUESS. GD SKIP. Only BV,GV,GLV,BFV,CV,CHV,PLV,NDV,PSV,PCV. Do NOT use ** stars."""
                 parts=[{"text": valve_prompt}]
-                for f in [valve_pid_file, valve_ds_file]:
+                for f in [main_pid_file, valve_ds_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if valve_additional:
-                    for f in valve_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"]
                 done=False
@@ -422,21 +353,18 @@ with tab_valve:
         else: st.write(clean_text(st.session_state.valve_text))
 
 with tab_mto:
-    st.write("### 🧾 VALVE MTO - Purchase ke liye")
-    mto_pid_file, mto_additional = pid_uploader_with_plus("Insert P&ID Here For Valve MTO", "mto_plus", "show_mto_add", "mto_pid")
+    st.write("### 🧾 VALVE MTO - Upar Wala P&ID Use Hoga")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     mto_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="mto_ds")
     if st.button("🧾 GENERATE VALVE MTO", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not mto_pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         else:
             with st.spinner("Generating Valve MTO..."):
                 mto_prompt = """You are a SENIOR Piping Engineer making VALVE MTO for PURCHASE. NEVER guess. If not visible write - only. Do NOT use ** stars. GROUPING MANDATORY: Group valves IDENTICAL in Type+Size+Rating+MOC+End Connection+Service. OUTPUT MARKDOWN TABLE: Sr No, Item Code, Valve Type, Line Size (NPS), Pressure Rating / Class, MOC - Body / Trim, End Connection, Service / Fluid, Valve Tags Included, Quantity (Nos), Standard / Spec, Actuation, Remarks. GD SKIP. Quantity = Count of Tags. Item Code like BV-4-150-CS-FLG. End SUMMARY Total Items, Total Qty."""
                 parts=[{"text": mto_prompt}]
-                for f in [mto_pid_file, mto_ds_file]:
+                for f in [main_pid_file, mto_ds_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if mto_additional:
-                    for f in mto_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite"]
                 done=False
@@ -462,8 +390,8 @@ with tab_pipe_mto:
     if pipe_iso_file: st.success("✅ ISO Received!")
     pipe_line_file = st.file_uploader("Insert Line List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="pipe_line")
     if pipe_line_file: st.success("✅ Line List Received!")
-    pipe_pid_file, pipe_additional = pid_uploader_with_plus("Insert P&ID Here - Optional", "pipe_plus", "show_pipe_add", "pipe_pid")
     pipe_pms_file = st.file_uploader("Insert PMS Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="pipe_pms")
+    st.info("P&ID ke liye upar wala MAIN P&ID box use hoga")
     if st.button("📏 GENERATE PIPE MTO", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not pipe_iso_file: st.warning("Please Upload ISO First")
@@ -472,11 +400,8 @@ with tab_pipe_mto:
             with st.spinner("Generating Pipe MTO..."):
                 pipe_mto_prompt = """You are a SENIOR Piping Engineer making PIPE MTO for PURCHASE. NEVER guess. If not visible write - only. Do NOT use ** stars. Image1=ISO MASTER Length+Fitting, Image2=Line List MASTER Size/Schedule/MOC, Image3=P&ID, Image4=PMS. PIPE: Length from ISO only, Total Length=ISO*1.05 Wastage. Weight=Total Length x Kg/m Table: 1in Sch40=2.50, 1.5in=4.05, 2in=5.44, 3in=8.63, 4in=12.80, 6in=19.00, 8in=28.20; Sch80: 1in=3.20, 2in=7.48, 3in=11.29, 4in=15.27, 6in=28.26, 8in=42.55; Sch10: 1in=1.70, 2in=3.90, 4in=8.50, 6in=12.90. FITTINGS: Count Elbow90, Elbow45, Tee, Reducer, Coupling, Union, Cap from ISO. FLANGE: 1 Joint=2 Flange, Bolt Set=Flange Pairs, Gasket=Flange Pairs. SUPPORT=Total Length/3 Round Up. OUTPUT MARKDOWN TABLE: Sr No, Item Description, Item Type, Line Number, Size (NPS), Schedule, MOC, Specification / Standard, Unit, ISO Quantity, Wastage / Allowance, Total Quantity, Weight (Kg), Remarks. GROUP Same Item. End SUMMARY Total Length, Weight, Elbow, Tee, Flange, Bolt, Gasket, Support."""
                 parts=[{"text": pipe_mto_prompt}]
-                for f in [pipe_iso_file, pipe_line_file, pipe_pid_file, pipe_pms_file]:
+                for f in [pipe_iso_file, pipe_line_file, main_pid_file, pipe_pms_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if pipe_additional:
-                    for f in pipe_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite"]
                 done=False
@@ -498,14 +423,14 @@ with tab_pipe_mto:
 
 with tab_iso:
     st.write("### 📐 ISO CHECKING - PRECISE")
-    iso_pid_file, iso_additional = pid_uploader_with_plus("Insert P&ID Here", "iso_plus", "show_iso_add", "iso_pid")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     iso_drawing_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="iso_drawing")
     if iso_drawing_file: st.success("✅ ISO Received!")
     iso_line_file = st.file_uploader("Insert Line List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_line")
     iso_valve_file = st.file_uploader("Insert Valve List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_valve")
     if st.button("📐 CHECK ISO vs P&ID - PRECISE CHECK", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not iso_pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         elif not iso_drawing_file: st.warning("Please Upload ISO First")
         elif not iso_line_file: st.warning("Line List Compulsory hai")
         elif not iso_valve_file: st.warning("Valve List Compulsory hai")
@@ -513,11 +438,8 @@ with tab_iso:
             with st.spinner("PRECISE Checking..."):
                 iso_prompt = """You are a SENIOR Piping Checker. NEVER guess. If not visible write - only. Images: 1=P&ID MASTER, 2=ISO, 3=Line List, 4=Valve List. HAR VALVE ALAG ROW. Har Valve ke liye 2 Row: (A) Valve Tag Check, (B) Valve Type+Size Check. MISSING if in List not in ISO, EXTRA if in ISO not in List. Pehle 6 General Check: Line Number, Line Size, From-To, Flow Direction, Flange/Fitting, Support/Slope/Drain. For From-To always write FROM Equipment TO Equipment, never / -. OUTPUT MARKDOWN TABLE: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Remarks / Action Required. Status OK/MISMATCH/MISSING/EXTRA. Do NOT use ** stars. End SUMMARY Total, OK, MISMATCH, MISSING, EXTRA, -. APPROVED YA REJECT."""
                 parts=[{"text": iso_prompt}]
-                for f in [iso_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
+                for f in [main_pid_file, iso_drawing_file, iso_line_file, iso_valve_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if iso_additional:
-                    for f in iso_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite"]
                 done=False
@@ -538,21 +460,18 @@ with tab_iso:
         else: st.write(clean_text(st.session_state.iso_text))
 
 with tab_inst:
-    st.write("### 🎛️ STEP 1: Upload P&ID")
-    inst_pid_file, inst_additional = pid_uploader_with_plus("Insert P&ID Here For Instrument List", "inst_plus", "show_inst_add", "inst_pid")
+    st.write("### 🎛️ INSTRUMENT LIST - Upar Wala P&ID Use Hoga")
+    if not main_pid_file: st.warning("👆 Pehle Upar MAIN P&ID Upload Karo")
     inst_ds_file = st.file_uploader("Upload Instrument Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="inst_ds")
     if st.button("🎛️ SHOW INSTRUMENT LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
-        elif not inst_pid_file: st.warning("Please Upload P&ID First")
+        elif not main_pid_file: st.warning("Please Upload P&ID First - Upar Wale Box Me")
         else:
             with st.spinner("Extracting..."):
                 inst_prompt = """You are an Instrument Engineer. Extract INSTRUMENT LIST in MARKDOWN TABLE: Sr No, Instrument Tag No, Instrument Type, Service / Fluid, Line Number / Equipment Tag, Range, Set Point / Alarm, Accuracy, Material of Construction (MOC), Power Supply, Orifice Size (mm), Control Valve Opening (%), Calculation Basis, Remarks. If Data Sheet given CALCULATE Orifice d=12.7*sqrt(Q/(C*sqrt(DeltaP/rho))) C=0.61, Opening=(Actual/Max)*100. If not given write -. GD SKIP. Only PT,TT,FT,LT,PIC,TIC,FIC,LIC,PG,TG,LG,PS,TS,FS,LS,PSV,PCV. Do NOT use ** stars."""
                 parts=[{"text": inst_prompt}]
-                for f in [inst_pid_file, inst_ds_file]:
+                for f in [main_pid_file, inst_ds_file]:
                     if f:
-                        b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
-                if inst_additional:
-                    for f in inst_additional:
                         b64,mime=compress_image(f); parts.append({"inline_data":{"mime_type":mime,"data":b64}})
                 models=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"]
                 done=False
