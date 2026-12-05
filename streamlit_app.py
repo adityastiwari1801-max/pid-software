@@ -112,16 +112,86 @@ if api_key and st.button("🔍 Check - Which Model Is Available For My Key?"):
     except Exception as e:
         st.error(f"Check Failed: {e}")
 
+# ========== FIX: SHARED P&ID + PLUS LOGIC ==========
+# Ek tab me dala to sab tab me chalega - isliye Upload First dobara nahi bolega
+for _k in ["shared_pid_bytes","shared_pid_name","shared_pid_type"]:
+    if _k not in st.session_state: st.session_state[_k] = None
+for _k in ["show_flow_add","show_line_add","show_equip_add","show_valve_add","show_mto_add","show_pipe_add","show_iso_add","show_inst_add"]:
+    if _k not in st.session_state: st.session_state[_k] = False
+
+def save_shared_pid(file):
+    # File ko bytes me save karo taaki tab badalne par bhi rahe
+    if file is not None:
+        try:
+            file.seek(0)
+            st.session_state["shared_pid_bytes"] = file.read()
+            st.session_state["shared_pid_name"] = file.name
+            st.session_state["shared_pid_type"] = file.type
+            file.seek(0)
+        except: pass
+
+def get_effective_pid(tab_file):
+    # 1. Is tab ki file hai to wahi lo, 2. Nahi hai to shared wali lo
+    if tab_file is not None:
+        save_shared_pid(tab_file)
+        return tab_file
+    if st.session_state.get("shared_pid_bytes"):
+        return io.BytesIO(st.session_state["shared_pid_bytes"])
+    return None
+
+def pid_uploader_with_plus(label, tab_key, show_key, main_key):
+    # Sirf 1st box dikhega + Plus button. Plus dabane par hi Additional khulega
+    c1, c2 = st.columns([10, 1])
+    with c1:
+        f = st.file_uploader(label, type=["jpg","png","jpeg","pdf"], key=main_key)
+    with c2:
+        st.write("")
+        if st.button("＋", key=tab_key):
+            st.session_state[show_key] = True
+    # Effective file - is tab ya shared
+    eff = get_effective_pid(f)
+    if eff is not None and f is None:
+        st.success(f"✅ P&ID Received: {st.session_state.get('shared_pid_name','')}")
+    elif f is not None:
+        st.success("✅ P&ID Received!")
+    # Additional sirf Plus dabane par
+    add_files = []
+    if st.session_state.get(show_key, False):
+        add_files = st.file_uploader("Additional P&ID", type=["jpg","png","jpeg","pdf"], key=main_key+"_add", accept_multiple_files=True)
+        if add_files:
+            st.success(f"✅ {len(add_files)} Additional P&ID Received!")
+        if st.button("✕ Close Additional", key=tab_key+"_close"):
+            st.session_state[show_key] = False
+            st.rerun()
+    return eff, add_files
+
 def compress_image(file):
     try:
+        # BytesIO ya UploadedFile dono handle kare
+        if isinstance(file, io.BytesIO):
+            file.seek(0)
+            data = file.read()
+            file.seek(0)
+            # PIL ke liye temp
+            img = Image.open(io.BytesIO(data))
+            img.thumbnail((1200, 1200))
+            buf = io.BytesIO()
+            img.convert("RGB").save(buf, format="JPEG", quality=75)
+            return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
         img = Image.open(file)
         img.thumbnail((1200, 1200))
         buf = io.BytesIO()
         img.convert("RGB").save(buf, format="JPEG", quality=75)
         return base64.b64encode(buf.getvalue()).decode(), "image/jpeg"
     except:
-        file.seek(0)
-        return base64.b64encode(file.read()).decode(), file.type or "application/pdf"
+        try: file.seek(0)
+        except: pass
+        try:
+            return base64.b64encode(file.read()).decode(), getattr(file, "type", "application/pdf") or "application/pdf"
+        except:
+            # BytesIO fallback
+            d = st.session_state.get("shared_pid_bytes", b"")
+            return base64.b64encode(d).decode(), "image/jpeg"
 
 def clean_text(t):
     if not isinstance(t, str): return t
@@ -210,10 +280,7 @@ with tab_dash:
 
 with tab_flow:
     st.write("### 🌊 Upload P&ID For Flow")
-    flow_pid_file = st.file_uploader("Insert P&ID Here For Flow", type=["jpg","png","jpeg","pdf"], key="flow_pid")
-    if flow_pid_file: st.success("✅ P&ID Received For Flow!")
-    flow_additional = st.file_uploader("Add Additional P&ID Images Here - P&ID 2, P&ID 3", type=["jpg","png","jpeg","pdf"], key="flow_additional", accept_multiple_files=True)
-    if flow_additional: st.success(f"✅ {len(flow_additional)} Additional P&ID Received!")
+    flow_pid_file, flow_additional = pid_uploader_with_plus("Insert P&ID Here For Flow", "flow_plus", "show_flow_add", "flow_pid")
     if st.button("🚀 SHOW FLOW", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not flow_pid_file: st.warning("Please Upload P&ID First")
@@ -245,12 +312,10 @@ with tab_flow:
 
 with tab_line:
     st.write("### 📋 STEP 1: Upload P&ID")
-    pid_file = st.file_uploader("Upload P&ID Photo / PDF", type=["jpg","png","jpeg","pdf"], key="pid")
+    pid_file, line_additional = pid_uploader_with_plus("Upload P&ID Photo / PDF", "line_plus", "show_line_add", "pid")
     st.write("### 📄 STEP 2: Upload Mass Calculation Data Sheet (Optional)")
     datasheet_file = st.file_uploader("Upload Mass Calculation Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="ds")
     if datasheet_file: st.success("✅ Mass Sheet Received!")
-    line_additional = st.file_uploader("Add Additional P&ID Images Here", type=["jpg","png","jpeg","pdf"], key="line_additional", accept_multiple_files=True)
-    if line_additional: st.success(f"✅ {len(line_additional)} Additional P&ID Received!")
     if st.button("⚡ Generate"):
         if not api_key: st.error("Please Enter API Key First")
         elif not pid_file: st.warning("Please Upload P&ID First")
@@ -288,9 +353,8 @@ with tab_line:
 
 with tab_equip:
     st.write("### ⚙️ STEP 1: Upload P&ID")
-    equip_pid_file = st.file_uploader("Insert P&ID Here For Equipment List", type=["jpg","png","jpeg","pdf"], key="equip_pid")
+    equip_pid_file, equip_additional = pid_uploader_with_plus("Insert P&ID Here For Equipment List", "equip_plus", "show_equip_add", "equip_pid")
     equip_ds_file = st.file_uploader("Upload Equipment Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="equip_ds")
-    equip_additional = st.file_uploader("Add Additional P&ID Images Here", type=["jpg","png","jpeg","pdf"], key="equip_additional", accept_multiple_files=True)
     if st.button("⚙️ SHOW EQUIPMENT LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not equip_pid_file: st.warning("Please Upload P&ID First")
@@ -324,9 +388,8 @@ with tab_equip:
 
 with tab_valve:
     st.write("### 🔧 STEP 1: Upload P&ID")
-    valve_pid_file = st.file_uploader("Insert P&ID Here For Valve List", type=["jpg","png","jpeg","pdf"], key="valve_pid")
+    valve_pid_file, valve_additional = pid_uploader_with_plus("Insert P&ID Here For Valve List", "valve_plus", "show_valve_add", "valve_pid")
     valve_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="valve_ds")
-    valve_additional = st.file_uploader("Add Additional P&ID Images Here", type=["jpg","png","jpeg","pdf"], key="valve_additional", accept_multiple_files=True)
     if st.button("🔧 SHOW VALVE LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not valve_pid_file: st.warning("Please Upload P&ID First")
@@ -360,9 +423,8 @@ with tab_valve:
 
 with tab_mto:
     st.write("### 🧾 VALVE MTO - Purchase ke liye")
-    mto_pid_file = st.file_uploader("Insert P&ID Here For Valve MTO", type=["jpg","png","jpeg","pdf"], key="mto_pid")
+    mto_pid_file, mto_additional = pid_uploader_with_plus("Insert P&ID Here For Valve MTO", "mto_plus", "show_mto_add", "mto_pid")
     mto_ds_file = st.file_uploader("Upload Valve Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="mto_ds")
-    mto_additional = st.file_uploader("Add Additional P&ID Images Here", type=["jpg","png","jpeg","pdf"], key="mto_additional", accept_multiple_files=True)
     if st.button("🧾 GENERATE VALVE MTO", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not mto_pid_file: st.warning("Please Upload P&ID First")
@@ -397,10 +459,11 @@ with tab_mto:
 with tab_pipe_mto:
     st.write("### 📏 PIPE MTO - Purchase ke liye")
     pipe_iso_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="pipe_iso")
+    if pipe_iso_file: st.success("✅ ISO Received!")
     pipe_line_file = st.file_uploader("Insert Line List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="pipe_line")
-    pipe_pid_file = st.file_uploader("Insert P&ID Here - Optional", type=["jpg","png","jpeg","pdf"], key="pipe_pid")
+    if pipe_line_file: st.success("✅ Line List Received!")
+    pipe_pid_file, pipe_additional = pid_uploader_with_plus("Insert P&ID Here - Optional", "pipe_plus", "show_pipe_add", "pipe_pid")
     pipe_pms_file = st.file_uploader("Insert PMS Here - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="pipe_pms")
-    pipe_additional = st.file_uploader("Add Additional ISO Images Here", type=["jpg","png","jpeg","pdf"], key="pipe_additional", accept_multiple_files=True)
     if st.button("📏 GENERATE PIPE MTO", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not pipe_iso_file: st.warning("Please Upload ISO First")
@@ -435,9 +498,9 @@ with tab_pipe_mto:
 
 with tab_iso:
     st.write("### 📐 ISO CHECKING - PRECISE")
-    iso_pid_file = st.file_uploader("Insert P&ID Here", type=["jpg","png","jpeg","pdf"], key="iso_pid")
+    iso_pid_file, iso_additional = pid_uploader_with_plus("Insert P&ID Here", "iso_plus", "show_iso_add", "iso_pid")
     iso_drawing_file = st.file_uploader("Insert Isometric Drawing Here", type=["jpg","png","jpeg","pdf"], key="iso_drawing")
-    iso_additional = st.file_uploader("Add Additional ISO / P&ID Images Here", type=["jpg","png","jpeg","pdf"], key="iso_additional", accept_multiple_files=True)
+    if iso_drawing_file: st.success("✅ ISO Received!")
     iso_line_file = st.file_uploader("Insert Line List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_line")
     iso_valve_file = st.file_uploader("Insert Valve List Here", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="iso_valve")
     if st.button("📐 CHECK ISO vs P&ID - PRECISE CHECK", use_container_width=True):
@@ -476,9 +539,8 @@ with tab_iso:
 
 with tab_inst:
     st.write("### 🎛️ STEP 1: Upload P&ID")
-    inst_pid_file = st.file_uploader("Insert P&ID Here For Instrument List", type=["jpg","png","jpeg","pdf"], key="inst_pid")
+    inst_pid_file, inst_additional = pid_uploader_with_plus("Insert P&ID Here For Instrument List", "inst_plus", "show_inst_add", "inst_pid")
     inst_ds_file = st.file_uploader("Upload Instrument Data Sheet - Optional", type=["jpg","png","jpeg","pdf","csv","xlsx"], key="inst_ds")
-    inst_additional = st.file_uploader("Add Additional P&ID Images Here", type=["jpg","png","jpeg","pdf"], key="inst_additional", accept_multiple_files=True)
     if st.button("🎛️ SHOW INSTRUMENT LIST", use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not inst_pid_file: st.warning("Please Upload P&ID First")
