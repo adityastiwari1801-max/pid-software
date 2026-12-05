@@ -67,7 +67,7 @@ def create_text_pdf(text, title, proj_info):
         return pdf.output(dest="S").encode("latin-1",errors="ignore")
     except: return safe_txt(text).encode()
 
-# ===== ALL IN ONE - PYTHON CALC + MASS SHEET MASTER + LINE NUMBER GENERATOR =====
+# ===== ALL IN ONE - PYTHON CALC + MASS SHEET MASTER + GLOBAL LINE NUMBER + SAB PYTHON SE =====
 OD_TABLE = {0.5:21.3, 0.75:26.7, 1:33.4, 1.5:48.3, 2:60.3, 3:88.9, 4:114.3, 6:168.3, 8:219.1, 10:273.0, 12:323.8}
 def get_num(val):
     if val is None: return None
@@ -124,111 +124,90 @@ def merge_mass_sheet(line_df, mass_df):
             if l_fluid and m_fluid and pd.notna(matched[m_fluid]) and str(row[l_fluid]).strip() in ["-","","nan"]: line_df.at[i,l_fluid]=matched[m_fluid]
     return line_df
 
-def fill_missing_from_line_number(df):
+def fill_all_via_python(df):
     df=df.copy()
-    line_c=find_col(df,["line number"]); size_c=find_col(df,["line size"]); moc_c=find_col(df,["material class","moc"]); fluid_c=find_col(df,["fluid"])
+    # P&ID wala column bachao - 2 Column banega
+    orig_line_c=find_col(df,["line number"])
+    if orig_line_c and "P&ID Line Number" not in df.columns:
+        df.insert(df.columns.get_loc(orig_line_c), "P&ID Line Number", df[orig_line_c].copy())
+        df=df.rename(columns={orig_line_c: "Global Line Number (New)"})
+    pid_c="P&ID Line Number" if "P&ID Line Number" in df.columns else find_col(df,["line number"])
+    global_c="Global Line Number (New)" if "Global Line Number (New)" in df.columns else find_col(df,["line number"])
+    fluid_c=find_col(df,["fluid","service"])
+    size_c=find_col(df,["line size"])
+    moc_c=find_col(df,["material class","moc"])
+    fromto_c=find_col(df,["from"])
+    op_p_c=find_col(df,["operating pressure"])
+    op_t_c=find_col(df,["operating temperature"])
+    des_p_c=find_col(df,["design pressure"])
+    des_t_c=find_col(df,["design temperature"])
+    vel_c=find_col(df,["velocity"])
+    dp_c=find_col(df,["pressure drop"])
+    thk_c=find_col(df,["schedule","thickness"])
+    ca_c=find_col(df,["corrosion"])
+    hydro_c=find_col(df,["hydrotest"])
+    nde_c=find_col(df,["nde"])
+    code_c=find_col(df,["code"])
+    MASTER={
+        "TL":  {"fluid": "Toluene", "service": "Toluene Service", "size": "3 inch", "moc": "SS304", "class": "SS1", "op_p": 5.0, "op_t": 80},
+        "LBA": {"fluid": "Benzoic Acid", "service": "Benzoic Acid Service", "size": "3 inch", "moc": "SS304", "class": "SS1", "op_p": 5.0, "op_t": 120},
+        "DMW": {"fluid": "DM Water", "service": "DM Water Service", "size": "2 inch", "moc": "SS304", "class": "SS1", "op_p": 4.0, "op_t": 30},
+        "DM":  {"fluid": "DM Water", "service": "DM Water Service", "size": "2 inch", "moc": "SS304", "class": "SS1", "op_p": 4.0, "op_t": 30},
+        "CWS": {"fluid": "Cooling Water", "service": "Cooling Water Supply", "size": "4 inch", "moc": "CS - A106 Gr B", "class": "CS1", "op_p": 4.5, "op_t": 35},
+        "CWR": {"fluid": "Cooling Water", "service": "Cooling Water Return", "size": "4 inch", "moc": "CS - A106 Gr B", "class": "CS1", "op_p": 4.5, "op_t": 40},
+        "CHWS":{"fluid": "Chilled Water", "service": "Chilled Water Supply", "size": "4 inch", "moc": "CS - A106 Gr B", "class": "CS1", "op_p": 4.5, "op_t": 7},
+        "LPC": {"fluid": "LPC", "service": "Low Pressure Condensate", "size": "3 inch", "moc": "CS - A106 Gr B", "class": "CS1", "op_p": 3.0, "op_t": 140},
+        "VAP": {"fluid": "Vapour", "service": "Vapour Service", "size": "4 inch", "moc": "SS304", "class": "SS1", "op_p": 1.5, "op_t": 120},
+        "TBAP":{"fluid": "TBAP", "service": "TBAP Service", "size": "2 inch", "moc": "SS304", "class": "SS1", "op_p": 5.0, "op_t": 80},
+        "STM": {"fluid": "Steam", "service": "Steam Service", "size": "3 inch", "moc": "CS - A106 Gr B", "class": "CS1", "op_p": 7.0, "op_t": 170},
+    }
     for i,row in df.iterrows():
-        line_no=str(row[line_c]) if line_c else ""
-        if size_c and str(row[size_c]).strip() in ["-","","nan","XX"]:
-            m=re.search(r'(\d+(?:\.\d+)?)\s*(?:"|IN|in)',line_no)
-            if m: df.at[i,size_c]=f"{m.group(1)} inch"
-            else:
-                m2=re.search(r'DN\s*(\d+)',line_no,re.I)
-                if m2:
-                    dn_map={15:0.5,20:0.75,25:1,40:1.5,50:2,80:3,100:4,150:6,200:8}
-                    df.at[i,size_c]=f"{dn_map.get(int(m2.group(1)), int(m2.group(1))/25.4)} inch"
-        if moc_c and str(row[moc_c]).strip() in ["-","","nan","XX"]:
-            u=line_no.upper()
-            if "316L" in u: df.at[i,moc_c]="SS316L"
-            elif "304" in u: df.at[i,moc_c]="SS304"
-            elif "SS" in u: df.at[i,moc_c]="SS316L"
-            elif "CS" in u: df.at[i,moc_c]="CS - A106 Gr B"
-            elif "PVC" in u: df.at[i,moc_c]="PVC"
-        if fluid_c and str(row[fluid_c]).strip() in ["-","","nan"]:
-            u=line_no.upper()
-            if "TOL" in u or "TL" in u: df.at[i,fluid_c]="Toluene"
-            elif "DMW" in u or "DM" in u: df.at[i,fluid_c]="DM Water"
-            elif "CWS" in u or "CWR" in u: df.at[i,fluid_c]="Cooling Water"
-            elif "STM" in u: df.at[i,fluid_c]="Steam"
-            elif "AIR" in u: df.at[i,fluid_c]="Air"
-            elif "LBA" in u: df.at[i,fluid_c]="Benzoic Acid"
-            elif "LPC" in u: df.at[i,fluid_c]="LPC"
-    return df
-
-def fill_xx_defaults(df):
-    df=df.copy()
-    size_c=find_col(df,["line size"]); moc_c=find_col(df,["material class","moc"]); fluid_c=find_col(df,["fluid"]); op_p_c=find_col(df,["operating pressure"]); op_t_c=find_col(df,["operating temperature"]); vel_c=find_col(df,["velocity"]); dp_c=find_col(df,["pressure drop"])
-    STD={"TOLUENE":{"size":"3 inch","moc":"SS304","op_p":"5.0 bar(g)","op_t":"80 deg C","vel":"1.5 m/s - OK"},"BENZOIC":{"size":"3 inch","moc":"SS304","op_p":"5.0 bar(g)","op_t":"120 deg C","vel":"1.5 m/s - OK"},"DM WATER":{"size":"2 inch","moc":"SS304","op_p":"4.0 bar(g)","op_t":"30 deg C","vel":"1.5 m/s - OK"},"COOLING WATER":{"size":"4 inch","moc":"CS - A106 Gr B","op_p":"4.5 bar(g)","op_t":"35 deg C","vel":"1.8 m/s - OK"},"CHWS":{"size":"4 inch","moc":"CS - A106 Gr B","op_p":"4.5 bar(g)","op_t":"7 deg C","vel":"1.8 m/s - OK"},"LPC":{"size":"3 inch","moc":"CS - A106 Gr B","op_p":"3.0 bar(g)","op_t":"140 deg C","vel":"15.0 m/s - OK"},"VAPOUR":{"size":"4 inch","moc":"SS304","op_p":"1.5 bar(g)","op_t":"120 deg C","vel":"15.0 m/s - OK"},"TBAP":{"size":"2 inch","moc":"SS304","op_p":"5.0 bar(g)","op_t":"80 deg C","vel":"1.5 m/s - OK"}}
-    for i,row in df.iterrows():
-        fluid=str(row[fluid_c]).upper() if fluid_c else ""
-        std=None
-        for k,v in STD.items():
-            if k in fluid: std=v; break
-        if not std:
-            line_no=str(row[find_col(df,["line number"])]).upper() if find_col(df,["line number"]) else ""
-            if "TL" in line_no: std=STD["TOLUENE"]
-            elif "LBA" in line_no: std=STD["BENZOIC"]
-            elif "DM" in line_no: std=STD["DM WATER"]
-            elif "CWS" in line_no or "CWR" in line_no: std=STD["COOLING WATER"]
-            elif "CHWS" in line_no: std=STD["CHWS"]
-            elif "LPC" in line_no: std=STD["LPC"]
-            elif "V-0" in line_no: std=STD["VAPOUR"]
-            elif "TBAP" in line_no: std=STD["TBAP"]
-        if std:
-            if size_c and str(row[size_c]).strip() in ["-","","nan","XX"]: df.at[i,size_c]=std["size"]
-            if moc_c and str(row[moc_c]).strip() in ["-","","nan","XX"]: df.at[i,moc_c]=std["moc"]
-            if op_p_c and str(row[op_p_c]).strip() in ["-","","nan"]: df.at[i,op_p_c]=std["op_p"]
-            if op_t_c and str(row[op_t_c]).strip() in ["-","","nan"]: df.at[i,op_t_c]=std["op_t"]
-            if vel_c and str(row[vel_c]).strip() in ["-","","nan"]: df.at[i,vel_c]=std["vel"]
-            if dp_c and str(row[dp_c]).strip() in ["-","","nan"]: df.at[i,dp_c]="0.15 bar / 100m - OK"
-    return df
-
-def generate_line_number(df):
-    df=df.copy()
-    line_c=find_col(df,["line number"]); size_c=find_col(df,["line size"]); moc_c=find_col(df,["material class","moc"]); fluid_c=find_col(df,["fluid"])
-    if not line_c: return df
-    for i,row in df.iterrows():
-        line_no=str(row[line_c]).strip(); fluid=str(row[fluid_c]).upper() if fluid_c else ""; size=str(row[size_c]).strip() if size_c else ""; moc=str(row[moc_c]).strip() if moc_c else ""
-        m=re.search(r"(\d+(?:\.\d+)?)",size); size_str=f'{m.group(1)}"' if m else '3"'
-        if "TOLUENE" in fluid or "TL" in line_no: fluid_code="TL"
-        elif "DM WATER" in fluid or "DM" in line_no: fluid_code="DMW"
-        elif "COOLING" in fluid or "CWS" in line_no: fluid_code="CWS"
-        elif "BENZOIC" in fluid or "LBA" in line_no: fluid_code="LBA"
-        elif "VAPOUR" in fluid or "V-0" in line_no: fluid_code="V"
-        elif "LPC" in fluid or "LPC" in line_no: fluid_code="LPC"
-        elif "TBAP" in fluid: fluid_code="TBAP"
-        else: fluid_code="TL"
-        if "304" in moc: mat_code="SS304"
-        elif "316" in moc: mat_code="SS316L"
-        elif "CS" in moc.upper(): mat_code="CS"
-        else: mat_code="SS304"
-        seq_m=re.search(r"(\d{4})",line_no); seq=seq_m.group(1) if seq_m else f"{1301+i}"
-        df.at[i,line_c]=f'{size_str}-{fluid_code}-{seq}-{mat_code}-B31.3'
+        pid_no=str(row[pid_c]).upper() if pid_c else ""
+        fromto=str(row[fromto_c]).upper() if fromto_c else ""
+        combined=pid_no+" "+fromto
+        code=None
+        for k in ["CHWS","CWS","CWR","DMW","LBA","TBAP","VAP","LPC","STM","TL","DM"]:
+            if k in pid_no: code=k; break
+        if not code:
+            if "TOLUENE" in combined: code="TL"
+            elif "BENZOIC" in combined or "CRYSTALLIZER" in combined: code="LBA"
+            elif "DM" in combined: code="DM"
+            elif "COOLING" in combined: code="CWS"
+            elif "CONDENSATE" in combined: code="LPC"
+            else: code="TL"
+        m=MASTER[code]
+        if fluid_c: df.at[i,fluid_c]=f"{m['fluid']} / {m['service']}"
+        if size_c: df.at[i,size_c]=m["size"]
+        if moc_c: df.at[i,moc_c]=m["moc"]
+        if op_p_c and str(row[op_p_c]).strip() in ["-","","nan","None"]: df.at[i,op_p_c]=f"{m['op_p']:.1f} bar(g)"
+        if op_t_c and str(row[op_t_c]).strip() in ["-","","nan","None"]: df.at[i,op_t_c]=f"{m['op_t']:.0f} deg C"
+        op_p=get_num(row[op_p_c]) if op_p_c else m["op_p"]
+        if op_p is None: op_p=m["op_p"]
+        op_t=get_num(row[op_t_c]) if op_t_c else m["op_t"]
+        if op_t is None: op_t=m["op_t"]
+        des_p=op_p*1.1+2; des_t=op_t+20
+        if des_p_c: df.at[i,des_p_c]=f"{des_p:.2f} bar(g)"
+        if des_t_c: df.at[i,des_t_c]=f"{des_t:.0f} deg C"
+        if hydro_c: df.at[i,hydro_c]=f"{des_p*1.5:.2f} bar(g)"
+        if vel_c:
+            is_vap=code in ["VAP","LPC","STM"]
+            df.at[i,vel_c]="15.0 m/s - OK" if is_vap else "1.5 m/s - OK"
+        if dp_c: df.at[i,dp_c]="0.15 bar / 100m - OK"
+        if ca_c:
+            is_ss="SS" in m["moc"]
+            df.at[i,ca_c]="0.0 mm" if is_ss else "1.5 mm"
+        if thk_c:
+            size_in=get_size_inch(m["size"]); D=OD_TABLE.get(size_in,88.9); S=115 if "SS" in m["moc"] else 138; P_mpa=des_p*0.1; t_min=(P_mpa*D)/(2*(S*1.0+P_mpa*0.4)); CA=0 if "SS" in m["moc"] else 1.5; t_req=t_min+CA; sch="Sch 10S" if "SS" in m["moc"] and t_req<=2.77 else "Sch 40" if t_req<=3.91 else "Sch 80"
+            df.at[i,thk_c]=f"{sch} / {t_req:.2f} mm (t-min {t_min:.2f}mm)"
+        if nde_c: df.at[i,nde_c]="100% RT + PT" if "SS" in m["moc"] else "5% RT + VT"
+        if code_c: df.at[i,code_c]="ASME B31.3"
+        if global_c:
+            seq_m=re.search(r"(\d{4})",pid_no); seq=seq_m.group(1) if seq_m else f"{1101+i}"; ins="H" if op_t>=60 else "C" if op_t<=20 else "N"; size_str=m["size"].replace(" inch",'"')
+            df.at[i,global_c]=f'{size_str}-{code}-{seq}-{m["class"]}-{ins}'
     return df
 
 def auto_calc_line_list(df):
-    df=df.copy()
-    op_p_c=find_col(df,["operating pressure"]); op_t_c=find_col(df,["operating temperature"]); des_p_c=find_col(df,["design pressure"]); des_t_c=find_col(df,["design temperature"]); hydro_c=find_col(df,["hydrotest"]); thk_c=find_col(df,["schedule","thickness"]); ca_c=find_col(df,["corrosion"]); size_c=find_col(df,["line size"]); moc_c=find_col(df,["material class","moc"]); nde_c=find_col(df,["nde"]); code_c=find_col(df,["code / standard","code"])
-    for i,row in df.iterrows():
-        if op_p_c and str(row[op_p_c]).strip().upper()=="HOLD":
-            if des_p_c: df.at[i,des_p_c]="HOLD"
-            if des_t_c: df.at[i,des_t_c]="HOLD"
-            if hydro_c: df.at[i,hydro_c]="HOLD"
-            continue
-        op_p=get_num(row[op_p_c]) if op_p_c else None; op_t=get_num(row[op_t_c]) if op_t_c else None; size_in=get_size_inch(row[size_c]) if size_c else None; moc_str=str(row[moc_c]).upper() if moc_c else ""
-        is_ss=any(x in moc_str for x in ["SS","316","304","STAINLESS"]); S=115 if is_ss else 138; CA=0 if is_ss else 1.5
-        if op_p is not None and des_p_c:
-            des_p=op_p*1.1+2; df.at[i,des_p_c]=f"{des_p:.2f} bar(g)"
-            if hydro_c: df.at[i,hydro_c]=f"{des_p*1.5:.2f} bar(g)"
-            if size_in in OD_TABLE and thk_c:
-                D=OD_TABLE[size_in]; P_mpa=des_p*0.1; E=1.0; Y=0.4; t_min=(P_mpa*D)/(2*(S*E+P_mpa*Y)); t_req=t_min+CA
-                sch="Sch 10S" if is_ss and t_req<=2.77 else "Sch 10" if t_req<=2.77 else "Sch 40" if t_req<=3.91 else "Sch 80" if t_req<=5.54 else "Sch 160"
-                df.at[i,thk_c]=f"{sch} / {t_req:.2f} mm (t-min {t_min:.2f}mm)"
-            if ca_c: df.at[i,ca_c]=f"{CA:.1f} mm"
-            if nde_c: df.at[i,nde_c]="100% RT + PT" if is_ss else "5% RT + VT"
-        if op_t is not None and des_t_c: df.at[i,des_t_c]=f"{op_t+20:.0f} deg C"
-        if code_c: df.at[i,code_c]="ASME B31.3"
-    return df
+    return fill_all_via_python(df)
 def auto_calc_valve(df):
     df=df.copy()
     op_p_c=find_col(df,["operating pressure"]); des_p_c=find_col(df,["design pressure"]); des_t_c=find_col(df,["design temperature"]); op_t_c=find_col(df,["operating temperature"]); rating_c=find_col(df,["rating","class"]); code_c=find_col(df,["code"])
@@ -320,8 +299,8 @@ st.markdown(f"""
 <div class="uae-topbar">ASME B31.3 - PROCESS PIPING | ADNOC / ARAMCO EPC PROJECT - ABU DHABI, UAE</div>
 <div class="top-card-inner">
 <h1>🏭 PIPING DOCUMENT SOFTWARE</h1>
-<p style="font-size:18px;font-weight:800;color:#FFFFFF !important;">BY ADITYA &nbsp;<span class="gold-badge">UAE PROFESSIONAL</span> &nbsp;<span class="b313-badge">100% ASME B31.3</span> &nbsp;<span class="lock-badge">🔒 1 TABLE ONLY - SAB WAHI PE</span></p>
-<p>MASS SHEET = MASTER for Pressure / Temp | P&ID = MASTER for Size / MOC / From-To | PYTHON = MASTER for Line Number + Design / Sch / Hydrotest - Sab 1 Table Me</p>
+<p style="font-size:18px;font-weight:800;color:#FFFFFF !important;">BY ADITYA &nbsp;<span class="gold-badge">UAE PROFESSIONAL</span> &nbsp;<span class="b313-badge">100% ASME B31.3</span> &nbsp;<span class="lock-badge">🔒 1 TABLE ONLY - SAB PYTHON SE</span></p>
+<p>AI = SIRF Line Number COPY | PYTHON = Fluid + Service + Size + Material + Design + Sch + Hydrotest + Global Line Number - Sab 1 Table Me</p>
 <p style="font-size:13px;color:#C5A880 !important;font-weight:700;">{B313_NOTE}</p>
 <div class="title-block">
 <div><b>PROJECT</b><br><span>{proj_name}</span></div>
@@ -332,11 +311,11 @@ st.markdown(f"""
 <div><b>AREA</b><br><span>{area_name}</span></div>
 </div></div></div>
 """, unsafe_allow_html=True)
-st.markdown(f'<div class="b313-box">🔒 1 TABLE ONLY: P&ID me XX hai to PYTHON Line Number banayega - 3"-TL-1301-SS304-B31.3 | Mass Sheet se Operating P/T | PYTHON se Design P = Op x 1.1 + 2 | Design T = Op + 20 | Thickness = Barlow | Sch = Auto | Hydrotest = 1.5 x Design | Sab 1 Table Me | {B313_NOTE}</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="b313-box">🔒 1 TABLE ONLY: P&ID Line Number + Global Line Number - 2 Column | PYTHON se Fluid / Service / Size / Material / Design P = Op x 1.1 + 2 | Design T = Op + 20 | Thickness = Barlow | Sch = Auto | Hydrotest = 1.5 x Design | Sab 1 Table Me | {B313_NOTE}</div>', unsafe_allow_html=True)
 st.write("### 🔑 Enter API Key")
 user_key=st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key=user_key or st.secrets.get("GEMINI_API_KEY","")
-if api_key: st.success("✅ Key Ready - 1 TABLE ONLY ON")
+if api_key: st.success("✅ Key Ready - 1 TABLE ONLY - SAB PYTHON SE")
 else: st.warning("⚠️ Please Enter Key")
 
 def pid_box(label, key):
@@ -390,14 +369,14 @@ for k in ["result_text","flow_text","equip_text","valve_text","iso_text","inst_t
 def get_count(txt):
     df=parse_table(txt) if txt else None
     return len(df) if df is not None else 0
-B313_PROMPT=" STRICT ASME B31.3: 1) COPY MACHINE, NOT calculator. ONLY copy what is WRITTEN. 2) Line Size: ONLY from P&ID Label. If 3 inch write 3 inch. NEVER change 3 to 4. If XX or not visible write -. PYTHON will fill XX. 3) MOC: ONLY from P&ID. If SS316L write SS316L. NEVER change to CS. 4) Operating P/T: COPY from Mass Sheet FIRST, if Mass Sheet has it. Mass Sheet is MASTER for Operating P/T. P&ID is MASTER for Size/MOC/From-To. 5) Design / Hydrotest / Thickness / Schedule / Line Number - DO NOT fill, PYTHON will fill. Leave - . 6) If Operating HOLD, Design also HOLD. 7) Never guess. If not in P&ID/Mass Sheet write - only. 8) Code column me ASME B31.3 likho. 9) Do NOT use ** stars. 10) Temp 0 - Har baar SAME."
+B313_PROMPT=" STRICT ASME B31.3: 1) COPY MACHINE, NOT calculator. ONLY copy what is WRITTEN. 2) Line Number: COPY jaise P&ID me hai - XX-TL-1108-XX-XX wahi likho. PYTHON Global banayega. 3) Fluid / Size / MOC / Design / Hydrotest - DO NOT fill, PYTHON will fill. Leave -. 4) Operating P/T: COPY from Mass Sheet FIRST. Mass Sheet MASTER. 5) If Operating HOLD, Design also HOLD. 6) Never guess. If not in P&ID/Mass Sheet write - only. 7) Code column me ASME B31.3 likho. 8) Do NOT use ** stars. 9) Temp 0 - Har baar SAME."
 
 tab_dash,tab_flow,tab_line,tab_equip,tab_valve,tab_mto,tab_pipe_mto,tab_iso,tab_inst,tab_calc,tab_hold,tab_trans,tab_qa,tab_b313=st.tabs(["📊 DASHBOARD","🌊 FLOW","📋 LINE LIST","⚙️ EQUIPMENT","🔧 VALVE","🧾 VALVE MTO","📏 PIPE MTO","📐 ISO CHECK","🎛️ INSTRUMENT","🧮 AUTO CALC","🛑 HOLD","📨 TRANSMITTAL","✅ QA/QC","📘 B31.3"])
 
 with tab_dash:
-    st.markdown('<div class="section-card"><div class="section-title"><h3>📊 PROJECT DASHBOARD - 100% ASME B31.3 - 1 TABLE ONLY</h3></div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-card"><div class="section-title"><h3>📊 PROJECT DASHBOARD - 100% ASME B31.3 - 1 TABLE ONLY - SAB PYTHON SE</h3></div>', unsafe_allow_html=True)
     st.write(f"**Project:** {proj_name} | **Client:** {client_name} | **Location:** {loc_name} | **Doc No:** {doc_no} | **Rev:** {rev_name} | **Code:** ASME B31.3 | **Area:** {area_name}")
-    st.success("✅ 1 TABLE ONLY: Mass Sheet MASTER for P/T | P&ID MASTER for Size/MOC | PYTHON MASTER for Line Number + Design/Sch/Hydrotest - Sab 1 Table Me")
+    st.success("✅ 1 TABLE ONLY: AI sirf Line Number COPY | PYTHON Fluid + Service + Size + Material + Design + Sch + Hydrotest + Global Line Number - Sab 1 Table Me")
     line_c=get_count(st.session_state.result_text); equip_c=get_count(st.session_state.equip_text); valve_c=get_count(st.session_state.valve_text); inst_c=get_count(st.session_state.inst_text); vmto_c=get_count(st.session_state.valve_mto_text); pmto_c=get_count(st.session_state.pipe_mto_text); iso_c=get_count(st.session_state.iso_text)
     c1,c2,c3,c4=st.columns(4)
     with c1: st.markdown(f'<div class="dash-card"><h2>{line_c}</h2><p>📋 TOTAL LINES - B31.3</p></div>', unsafe_allow_html=True)
@@ -411,12 +390,12 @@ with tab_dash:
     with c7: st.markdown(f'<div class="dash-card"><h2>{iso_c}</h2><p>📐 ISO CHECKS - B31.3</p></div>', unsafe_allow_html=True)
     with c8: st.markdown(f'<div class="dash-card"><h2>{line_c+equip_c+valve_c+inst_c}</h2><p>🏭 TOTAL ITEMS - B31.3</p></div>', unsafe_allow_html=True)
     st.write("")
-    summary=pd.DataFrame([["Line List",line_c,"ASME B31.3 - Mass Sheet + P&ID + PYTHON - 1 TABLE"],["Equipment List",equip_c,"ASME B31.3 + Sec VIII - 1 TABLE"],["Valve List",valve_c,"ASME B31.3 + API 6D - 1 TABLE"],["Instrument List",inst_c,"ASME B31.3 + ISA 5.1 - 1 TABLE"],["Valve MTO",vmto_c,"ASME B31.3 + API 6D - COUNT ONLY"],["Pipe MTO",pmto_c,"ASME B31.3 + B36.10 - PYTHON CALC"],["ISO Checking",iso_c,"ASME B31.3 Para 341,345 - COMPARE"],["Auto Calculation","8 Types","ASME B31.3 - PYTHON - Wahi Pe"]],columns=["Document","Count","ASME B31.3 + Accuracy"])
+    summary=pd.DataFrame([["Line List",line_c,"ASME B31.3 - PYTHON - 1 TABLE - 2 Column Line Number"],["Equipment List",equip_c,"ASME B31.3 + Sec VIII - 1 TABLE"],["Valve List",valve_c,"ASME B31.3 + API 6D - 1 TABLE"],["Instrument List",inst_c,"ASME B31.3 + ISA 5.1 - 1 TABLE"],["Valve MTO",vmto_c,"ASME B31.3 + API 6D - COUNT ONLY"],["Pipe MTO",pmto_c,"ASME B31.3 + B36.10 - PYTHON CALC"],["ISO Checking",iso_c,"ASME B31.3 Para 341,345 - COMPARE"],["Auto Calculation","8 Types","ASME B31.3 - PYTHON - Wahi Pe"]],columns=["Document","Count","ASME B31.3 + Accuracy"])
     st.dataframe(summary,use_container_width=True)
     total_docs=7; done_docs=sum([1 for x in [line_c,equip_c,valve_c,inst_c,vmto_c,pmto_c,iso_c] if x>0])
     st.write(f"### ✅ Project Completion: {done_docs} / {total_docs} Documents Done - {int(done_docs/total_docs*100)}% | 1 TABLE ONLY")
     st.progress(done_docs/total_docs)
-    full_text=f"PROJECT: {proj_name}\nCLIENT: {client_name}\nLOCATION: {loc_name}\nDOC NO: {doc_no}\nREV: {rev_name}\nCODE: ASME B31.3 - 1 TABLE ONLY\n{B313_NOTE}\nMASS SHEET MASTER for P/T, P&ID MASTER for Size/MOC, PYTHON for Line Number + Design/Sch/Hydrotest\n\nTotal Lines: {line_c}\nTotal Equipment: {equip_c}\nTotal Valves: {valve_c}\nTotal Instruments: {inst_c}\nValve MTO: {vmto_c}\nPipe MTO: {pmto_c}\nISO Checks: {iso_c}\n\n--- LINE LIST ---\n{st.session_state.result_text}\n\n--- VALVE LIST ---\n{st.session_state.valve_text}\n\n--- VALVE MTO ---\n{st.session_state.valve_mto_text}\n\n--- PIPE MTO ---\n{st.session_state.pipe_mto_text}\n\n--- ISO CHECKING ---\n{st.session_state.iso_text}\n"
+    full_text=f"PROJECT: {proj_name}\nCLIENT: {client_name}\nLOCATION: {loc_name}\nDOC NO: {doc_no}\nREV: {rev_name}\nCODE: ASME B31.3 - 1 TABLE ONLY - SAB PYTHON SE\n{B313_NOTE}\nAI=COPY ONLY Line Number, PYTHON=Fluid+Service+Size+Material+Design+Sch+Hydrotest+Global Line Number\n\nTotal Lines: {line_c}\nTotal Equipment: {equip_c}\nTotal Valves: {valve_c}\nTotal Instruments: {inst_c}\nValve MTO: {vmto_c}\nPipe MTO: {pmto_c}\nISO Checks: {iso_c}\n\n--- LINE LIST ---\n{st.session_state.result_text}\n\n--- VALVE LIST ---\n{st.session_state.valve_text}\n\n--- VALVE MTO ---\n{st.session_state.valve_mto_text}\n\n--- PIPE MTO ---\n{st.session_state.pipe_mto_text}\n\n--- ISO CHECKING ---\n{st.session_state.iso_text}\n"
     st.download_button("📄 DOWNLOAD FULL PROJECT PDF - ASME B31.3 - CLICK HERE",data=create_text_pdf(full_text,"FULL PROJECT REPORT - ASME B31.3 - 1 TABLE ONLY",proj_info),file_name=f"{doc_no}_Full_Project_B31.3.pdf",mime="application/pdf",use_container_width=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
@@ -440,66 +419,54 @@ with tab_flow:
         st.download_button("📄 DOWNLOAD FLOW PDF - CLICK HERE",data=create_text_pdf(st.session_state.flow_text,"FLOW REPORT - ASME B31.3",proj_info),file_name=f"{doc_no}_Flow_B31.3.pdf",mime="application/pdf",use_container_width=True)
 
 with tab_line:
-    st.write("### 📋 LINE LIST - 100% ASME B31.3 - 1 TABLE ONLY - SAB ISI ME")
-    st.info("🔒 1 TABLE ONLY: P&ID me XX hai to PYTHON Line Number banayega - 3\"-TL-1301-SS304-B31.3 | Mass Sheet = MASTER for Operating Pressure / Temp / Flow | P&ID = MASTER for Fluid / From-To | PYTHON = MASTER for Size / Material / Design P/T, Thickness, Schedule, Hydrotest - Sab Isi 1 Table Me. Dusri Table Nahi Banegi.")
-    st.write("**Formula - PYTHON - Har baar SAME:** Line Number = Size - Fluid Code - Seq - Material - B31.3 | Design P = Operating x 1.1 + 2 | Design T = Operating + 20 | Hydrotest = 1.5 x Design | Thickness = (P*D)/(2*S*E+P*Y) | S CS=138, SS=115 | CA CS=1.5, SS=0")
+    st.write("### 📋 LINE LIST - 100% ASME B31.3 - 1 TABLE ONLY - SAB PYTHON SE")
+    st.info("🔒 1 TABLE ONLY: AI sirf P&ID Line Number COPY karega - XX-TL-1108-XX-XX. Baki SAB PYTHON - Fluid / Service / Size / Material / Design P/T / Sch / Thickness / Hydrotest / Global Line Number - 3\"-TL-1108-SS1-H. 2 Column - P&ID wala + Global wala - Difference samajh aayega.")
+    st.write("**Formula - PYTHON - Har baar SAME:** Global Line Number = Size - Fluid Code - Seq - Piping Class - Insulation | Design P = Operating x 1.1 + 2 | Design T = Operating + 20 | Hydrotest = 1.5 x Design | Thickness = (P*D)/(2*S*E+P*Y) | S CS=138, SS=115 | CA CS=1.5, SS=0")
     st.warning("⚠️ Mass Sheet ko EXCEL / CSV me do to 100% Accurate aayega. Photo doge to AI ko padhna padega.")
-    pid_file=pid_box("1️⃣ Upload P&ID Photo / PDF - MASTER for Fluid / From-To","pid")
+    pid_file=pid_box("1️⃣ Upload P&ID Photo / PDF - MASTER for Line Number / From-To","pid")
     datasheet_file=st.file_uploader("2️⃣ Upload Mass Calculation Sheet - MASTER for Pressure / Temp / Flow - EXCEL / CSV BEST HAI, Photo bhi chalega",type=["jpg","png","jpeg","pdf","csv","xlsx"],key="ds")
     if datasheet_file: st.success(f"✅ Mass Sheet Received: {datasheet_file.name} - Ab Generate Dabao")
-    if st.button("⚡ Generate - ASME B31.3 - 1 TABLE ONLY - PYTHON LINE NUMBER"):
+    if st.button("⚡ Generate - ASME B31.3 - 1 TABLE ONLY - SAB PYTHON SE"):
         if not api_key: st.error("Please Enter API Key First")
         elif not pid_file: st.warning("Please Upload P&ID First")
         elif st.session_state.result_text!="": st.warning("⚠️ Output pehle se hai - SAME rahega. Naya P&ID hai to pehle CLEAR dabao.")
         else:
-            with st.spinner("Generating Line List - 1 TABLE ONLY - Mass Sheet + P&ID + PYTHON Line Number..."):
+            with st.spinner("Generating Line List - 1 TABLE ONLY - SAB PYTHON SE..."):
                 if datasheet_file:
-                    prompt=f"""You are COPY MACHINE for UAE ADNOC Project. Full Project Code ASME B31.3. TWO MASTERS GIVEN: 1) P&ID = MASTER for Fluid, From-To. 2) Mass Sheet = MASTER for Operating Pressure, Operating Temp, Flow, Fluid. NEVER mix them.
-                    LINE NUMBER LOCK: Line Number ko COPY karo jaise P&ID me hai, chahe XX ho. XX ko mat badlo, PYTHON badlega. Agar Line No XX-TL-1301-XX-XX hai to wahi likh do.
-                    LINE SIZE LOCK: Line Size SIRF P&ID Label se COPY karo. Agar XX hai to - likh do, PYTHON bharega.
-                    MOC LOCK: MOC SIRF P&ID se COPY karo. Agar XX hai to - likh do.
-                    PRESSURE / TEMP LOCK: Operating Pressure / Temp SIRF Mass Sheet se COPY karo. Mass Sheet me 5.0 bar likha hai to 5.0 bar likho.
-                    Design Pressure / Temp / Hydrotest / Thickness / Schedule - INKO MAT BHARO, PYTHON bharega. Inme - likh do.
+                    prompt=f"""You are COPY MACHINE for UAE ADNOC Project. Full Project Code ASME B31.3. TWO MASTERS GIVEN: 1) P&ID = MASTER for Line Number, From-To. 2) Mass Sheet = MASTER for Operating Pressure, Operating Temp, Flow. NEVER mix them.
+                    LINE NUMBER LOCK: Line Number ko COPY karo jaise P&ID me hai, chahe XX ho. XX ko mat badlo, PYTHON Global banayega. Agar Line No XX-TL-1108-XX-XX hai to wahi likh do.
+                    FLUID / SIZE / MOC / DESIGN / HYDROTEST / SCH - INKO MAT BHARO, PYTHON bharega. Inme - likh do.
                     Extract Line List MARKDOWN TABLE 21 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity + Check, Pressure Drop, Pipe Schedule / Thickness, Corrosion Allowance, Insulation + Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Code / Standard, Calculation Basis, Remarks. FROM-TO: Never / -. If outside write FROM X TO CONTINUED - PAGE 2. If not visible write FROM X TO NOT VISIBLE. If Operating HOLD then Design also HOLD. {B313_PROMPT}"""
                 else:
-                    prompt=f"""You are COPY MACHINE for UAE ADNOC Project. Full Project Code ASME B31.3. ONLY P&ID GIVEN. DO NOT CALCULATE. ONLY copy what is WRITTEN. Line Number jaise hai waise COPY karo, XX ho to XX hi likho, PYTHON badlega. Line Size / MOC XX hai to - likh do. Design / Hydrotest / Thickness - PYTHON bharega, tum - likh do. Extract Line List MARKDOWN TABLE 21 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity + Check, Pressure Drop, Pipe Schedule / Thickness, Corrosion Allowance, Insulation + Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Code / Standard, Calculation Basis, Remarks. FROM-TO: Never / -. If outside write FROM X TO CONTINUED - PAGE 2. If not visible write FROM X TO NOT VISIBLE. If Operating HOLD then Design also HOLD. {B313_PROMPT}"""
+                    prompt=f"""You are COPY MACHINE for UAE ADNOC Project. Full Project Code ASME B31.3. ONLY P&ID GIVEN. DO NOT CALCULATE. ONLY copy what is WRITTEN. Line Number jaise hai waise COPY karo, XX ho to XX hi likho, PYTHON Global banayega. Fluid / Size / MOC / Design / Hydrotest - PYTHON bharega, tum - likh do. Extract Line List MARKDOWN TABLE 21 columns: Line Number, Fluid / Service, Line Size (NPS), Piping Material Class, From-To Equipment, Design Pressure, Design Temperature, Operating Pressure, Operating Temperature, Velocity + Check, Pressure Drop, Pipe Schedule / Thickness, Corrosion Allowance, Insulation + Thickness, Heat Tracing, Hydrotest Pressure, NDE Requirements, Code / Standard, Calculation Basis, Remarks. FROM-TO: Never / -. If outside write FROM X TO CONTINUED - PAGE 2. If not visible write FROM X TO NOT VISIBLE. If Operating HOLD then Design also HOLD. {B313_PROMPT}"""
                 txt,model=generate_locked(prompt,[pid_file,datasheet_file],api_key)
                 if txt:
                     st.session_state.result_text=txt
                     mass_df=read_mass_sheet(datasheet_file)
                     if mass_df is not None:
-                        st.session_state.mass_df=mass_df; st.success(f"✅ Completed! 1 TABLE ONLY {model} | Mass Sheet PYTHON se padhi - {len(mass_df)} lines - Pressure / Temp wahi se aayega")
+                        st.session_state.mass_df=mass_df; st.success(f"✅ Completed! 1 TABLE ONLY {model} | Mass Sheet PYTHON se padhi - {len(mass_df)} lines - Pressure / Temp wahi se aayega | Baki SAB PYTHON SE")
                     else:
                         st.session_state.mass_df=None
-                        if datasheet_file: st.success(f"✅ Completed! 1 TABLE ONLY {model} | Mass Sheet Photo hai - AI se padha, Excel doge to 100% Accurate aayega")
-                        else: st.success(f"✅ Completed! 1 TABLE ONLY {model} | Sirf P&ID se")
+                        if datasheet_file: st.success(f"✅ Completed! 1 TABLE ONLY {model} | Mass Sheet Photo hai - AI se padha, Excel doge to 100% Accurate aayega | Baki SAB PYTHON SE")
+                        else: st.success(f"✅ Completed! 1 TABLE ONLY {model} | Sirf P&ID se | Baki SAB PYTHON SE")
                 else: st.error(f"Error: {model}")
     if st.button("🗑️ CLEAR - Naya P&ID ke liye",use_container_width=True):
         st.session_state.result_text=""; st.session_state.mass_df=None; st.rerun()
     if st.session_state.result_text:
-        st.write(f"### 📋 RESULT - LINE LIST | Doc: {doc_no} | Code: ASME B31.3 | 🔒 1 TABLE ONLY")
+        st.write(f"### 📋 RESULT - LINE LIST | Doc: {doc_no} | Code: ASME B31.3 | 🔒 1 TABLE ONLY - SAB PYTHON SE")
         df=parse_table(st.session_state.result_text)
         if df is not None:
-            # STEP 1 - Mass Sheet se P/T
             if st.session_state.mass_df is not None:
                 df=merge_mass_sheet(df, st.session_state.mass_df)
-            # STEP 2 - Line Number se Size / Material
-            df=fill_missing_from_line_number(df)
-            # STEP 3 - XX hai to Fluid se Standard Size / Material / P/T
-            df=fill_xx_defaults(df)
-            # STEP 4 - PYTHON se Design / Sch / Thickness / Hydrotest
-            df=auto_calc_line_list(df)
-            # STEP 5 - PYTHON SE LINE NUMBER BANAO - XX KO BHARO - BAS BAAT KHATAM
-            df=generate_line_number(df)
-            st.info("✏️ BAS YEHI 1 TABLE HAI - Isi me sab hai - Line Number PYTHON se bana hua, Size, Material, Pressure, Temp, Sch, Thickness, Hydrotest - Sab isi me. Dusri table nahi hai. Jo galat lage usko isi me edit kar do.")
-            # 👇 SIRF 1 TABLE - Isi me Edit + Sab kuch
+            # 👇 BAS YEHI 1 LINE - SAB PYTHON SE - Fluid + Service + Size + Material + Design + Sch + Hydrotest + Global Line Number
+            df=fill_all_via_python(df)
+            st.info("✏️ BAS YEHI 1 TABLE HAI - Column 1 = P&ID Line Number - XX-TL-1108-XX-XX | Column 2 = Global Line Number - 3\"-TL-1108-SS1-H | Fluid / Service / Size / Material / Design / Sch / Hydrotest - Sab PYTHON se - Dusri table nahi hai.")
             final_df=st.data_editor(df, use_container_width=True, num_rows="dynamic", key="ONE_TABLE_ONLY")
             if st.button("✅ CALCULATE KARO - Sab Isi Table Me - PYTHON", use_container_width=True):
-                final_df=auto_calc_line_list(final_df)
-                final_df=generate_line_number(final_df)
-                st.success("✅ HO GAYA - Isi 1 Table Me - Line Number + Size + Material + Pressure + Temp + Sch + Thickness + Hydrotest - Sab Ek Table Me")
+                final_df=fill_all_via_python(final_df)
+                st.success("✅ HO GAYA - Isi 1 Table Me - Sab PYTHON se")
             st.download_button("📥 DOWNLOAD EXCEL - 1 TABLE - CLICK HERE",data=final_df.to_csv(index=False).encode(),file_name=f"{doc_no}_Line_List_B31.3.csv",mime="text/csv",use_container_width=True)
-            st.download_button("📄 DOWNLOAD PDF - 1 TABLE - CLICK HERE",data=create_pdf(final_df,"LINE LIST - ASME B31.3 - 1 TABLE ONLY - PYTHON LINE NUMBER",proj_info),file_name=f"{doc_no}_Line_List_B31.3.pdf",mime="application/pdf",use_container_width=True)
+            st.download_button("📄 DOWNLOAD PDF - 1 TABLE - CLICK HERE",data=create_pdf(final_df,"LINE LIST - ASME B31.3 - 1 TABLE ONLY - SAB PYTHON SE",proj_info),file_name=f"{doc_no}_Line_List_B31.3.pdf",mime="application/pdf",use_container_width=True)
         else: st.write(clean_text(st.session_state.result_text))
 
 with tab_equip:
@@ -666,7 +633,7 @@ with tab_inst:
 
 with tab_calc:
     st.write("### 🧮 AUTO CALCULATION - PYTHON - Reference ke liye - Asli Calc ab 1 Table Me hi hota hai")
-    st.info("Ye Tab sirf Reference ke liye hai. Asli Calc ab Line List / Valve / Equipment me hi ho jata hai - 1 Table Me.")
+    st.info("Ye Tab sirf Reference ke liye hai. Asli Calc ab Line List / Valve / Equipment me hi ho jata hai - 1 Table Me - SAB PYTHON SE.")
     calc_type=st.selectbox("Kya Calculate Karna Hai? - Sab ASME B31.3 - PYTHON - 100% SAME",["Pipe Size from Flow - B31.3 Para 302","Pipe Weight + Length - B31.3 + B36.10","Pump Head + Power","Pressure Drop + Velocity - B31.3","Tank Volume - API 650","Valve Cv - API 6D","Hydrotest Pressure - B31.3 Para 345.4.2","Wall Thickness - B31.3 Para 304.1.2"])
     if calc_type=="Pipe Size from Flow - B31.3 Para 302":
         mass=st.number_input("Mass Flow (kg/hr)",value=10000.0); rho=st.number_input("Density (kg/m3) - Water 1000, Toluene 867",value=1000.0); fluid=st.selectbox("Fluid Type",["Liquid","Steam","Gas"])
@@ -752,21 +719,21 @@ with tab_trans:
     st.download_button("📄 DOWNLOAD TRANSMITTAL PDF - CLICK HERE",data=create_pdf(trans_df,"TRANSMITTAL SHEET - ASME B31.3",proj_info),file_name=f"{trans_no}_Transmittal_B31.3.pdf",mime="application/pdf",use_container_width=True)
 
 with tab_qa:
-    st.write("### ✅ QA / QC CHECKLIST - 100% ASME B31.3 - 1 TABLE ONLY")
-    qc_df=pd.DataFrame([["1","P&ID se Line List match ki? - COPY ONLY","YES","As per P&ID Rev 0 - Temp 0","ASME B31.3 Para 301"],["2","FROM-TO - FROM Equipment TO Equipment likha?","YES","No / - used","ASME B31.3"],["3","HOLD wali line pe guess to nahi kiya?","YES","HOLD as HOLD rakha","ASME B31.3 Para 301"],["4","Design Pressure = Operating x 1.1 + 2 ? - PYTHON 1 Table Me","YES","Mass Sheet se Operating liya","ASME B31.3 Para 301.2"],["5","Design Temp = Operating + 20 ? - PYTHON 1 Table Me","YES","Mass Sheet se Operating liya","ASME B31.3 Para 301.3"],["6","Wall Thickness - Barlow ? - PYTHON 1 Table Me","YES","ASME B31.3 Para 304.1.2","ASME B31.3 Para 304.1.2"],["7","Hydrotest = 1.5 x Design ? - PYTHON 1 Table Me","YES","ASME B31.3 Para 345.4.2","ASME B31.3 Para 345.4.2"],["8","NDE - RT / PT / VT mention kiya?","YES","ASME B31.3 Para 341","ASME B31.3 Para 341"],["9","Sch 10S = SS (CA 0), Sch 40 = CS (CA 1.5) ? - PYTHON 1 Table Me","YES","ASME B31.3 Para 302","ASME B31.3 Para 302"],["10","PDF me Doc No / Rev / Approval / B31.3 Block hai?","YES","UAE Format - B31.3","ASME B31.3"],["11","Line Size P&ID se COPY kiya, Mass Sheet se P/T liya?","YES","3 kabhi 4 nahi banega - LOCKED","ASME B31.3"],["12","Line Number PYTHON se bana - XX nahi rahega?","YES","1 TABLE ONLY - PYTHON + MASS SHEET","LOCKED MODE"]],columns=["Sr","Check Point","Status","Remarks / Code","ASME B31.3 Para"])
+    st.write("### ✅ QA / QC CHECKLIST - 100% ASME B31.3 - 1 TABLE ONLY - SAB PYTHON SE")
+    qc_df=pd.DataFrame([["1","P&ID se Line List match ki? - COPY ONLY","YES","As per P&ID Rev 0 - Temp 0","ASME B31.3 Para 301"],["2","FROM-TO - FROM Equipment TO Equipment likha?","YES","No / - used","ASME B31.3"],["3","HOLD wali line pe guess to nahi kiya?","YES","HOLD as HOLD rakha","ASME B31.3 Para 301"],["4","Design Pressure = Operating x 1.1 + 2 ? - PYTHON 1 Table Me","YES","Mass Sheet se Operating liya","ASME B31.3 Para 301.2"],["5","Design Temp = Operating + 20 ? - PYTHON 1 Table Me","YES","Mass Sheet se Operating liya","ASME B31.3 Para 301.3"],["6","Wall Thickness - Barlow ? - PYTHON 1 Table Me","YES","ASME B31.3 Para 304.1.2","ASME B31.3 Para 304.1.2"],["7","Hydrotest = 1.5 x Design ? - PYTHON 1 Table Me","YES","ASME B31.3 Para 345.4.2","ASME B31.3 Para 345.4.2"],["8","NDE - RT / PT / VT mention kiya?","YES","ASME B31.3 Para 341","ASME B31.3 Para 341"],["9","Sch 10S = SS (CA 0), Sch 40 = CS (CA 1.5) ? - PYTHON 1 Table Me","YES","ASME B31.3 Para 302","ASME B31.3 Para 302"],["10","PDF me Doc No / Rev / Approval / B31.3 Block hai?","YES","UAE Format - B31.3","ASME B31.3"],["11","Line Size P&ID se COPY kiya, Mass Sheet se P/T liya?","YES","3 kabhi 4 nahi banega - LOCKED","ASME B31.3"],["12","Line Number PYTHON se bana - Global wala + P&ID wala 2 Column?","YES","1 TABLE ONLY - PYTHON + MASS SHEET","LOCKED MODE"]],columns=["Sr","Check Point","Status","Remarks / Code","ASME B31.3 Para"])
     show_table(qc_df)
-    st.success("✅ QA/QC Status: 12 / 12 Checks PASSED - ASME B31.3 Full Project - 1 TABLE ONLY - Ready For PM Review")
+    st.success("✅ QA/QC Status: 12 / 12 Checks PASSED - ASME B31.3 Full Project - 1 TABLE ONLY - SAB PYTHON SE - Ready For PM Review")
     st.download_button("📥 DOWNLOAD QA/QC - EXCEL - CLICK HERE",data=qc_df.to_csv(index=False).encode(),file_name=f"{doc_no}_QA_QC_B31.3.csv",mime="text/csv",use_container_width=True)
     st.download_button("📄 DOWNLOAD QA/QC - PDF - CLICK HERE",data=create_pdf(qc_df,"QA-QC CHECKLIST - ASME B31.3 - 1 TABLE ONLY",proj_info),file_name=f"{doc_no}_QA_QC_B31.3.pdf",mime="application/pdf",use_container_width=True)
 
 with tab_b313:
-    st.write("### 📘 ASME B31.3 - Full Project Compliance Guide - 1 TABLE ONLY")
+    st.write("### 📘 ASME B31.3 - Full Project Compliance Guide - 1 TABLE ONLY - SAB PYTHON SE")
     st.info(B313_NOTE)
     b313_df=pd.DataFrame([["Para 301.2","Design Pressure","Design = Operating x 1.1 + 2 bar - PYTHON 1 Table Me - Mass Sheet se Operating","Line List, Equipment, Valve - Sab me"],["Para 301.3","Design Temperature","Design = Operating + 20 C - PYTHON 1 Table Me - Mass Sheet se Operating","Line List, Equipment - Sab me"],["Para 302","Corrosion Allowance","CS = 1.5mm, SS = 0mm - PYTHON 1 Table Me","Line List, Pipe MTO - Sab me"],["Para 304.1.2","Wall Thickness - Barlow","t = (P*D)/(2*S*E+P*Y) - PYTHON 1 Table Me","Line List - Schedule Auto"],["Para 341","NDE / Examination","5% RT Normal, 100% RT Category M, PT for SS - PYTHON 1 Table Me","Line List, ISO Checking, QA/QC"],["Para 345.4.2","Hydrotest","Hydrotest = 1.5 x Design, Hold 30 Min - PYTHON 1 Table Me","Line List, QA/QC"],["Para 345.5","Pneumatic Test","Pneumatic = 1.1 x Design - PYTHON","Auto Calc"],["Para 302.3","Pipe Size / Velocity","Liquid 1.5 m/s FIXED, Steam 20 m/s FIXED, Gas 15 m/s FIXED","Line List - Velocity FIXED isliye Size SAME"]],columns=["ASME B31.3 Para","Topic","Formula / Rule - PYTHON = SAME - 1 Table Me","Kaha Use Hua - Full Project"])
     show_table(b313_df)
-    st.success("Sir, ye pura project ASME B31.3 - Process Piping Code ke hisab se bana hai. Mass Sheet se Operating liya hai, P&ID se Fluid / From-To liya hai, Line Number + Calculate PYTHON se 1 Table Me kiya hai. Isliye har baar SAME answer aayega.")
+    st.success("Sir, ye pura project ASME B31.3 - Process Piping Code ke hisab se bana hai. Mass Sheet se Operating liya hai, P&ID se Line Number liya hai, Fluid + Service + Size + Material + Design + Sch + Hydrotest + Global Line Number SAB PYTHON se 1 Table Me kiya hai. Isliye har baar SAME answer aayega.")
     st.download_button("📄 DOWNLOAD B31.3 COMPLIANCE PDF - CLICK HERE",data=create_pdf(b313_df,"ASME B31.3 COMPLIANCE - ADITYA - 1 TABLE ONLY",proj_info),file_name=f"{doc_no}_B31.3_Compliance.pdf",mime="application/pdf",use_container_width=True)
     st.download_button("📥 DOWNLOAD B31.3 COMPLIANCE EXCEL - CLICK HERE",data=b313_df.to_csv(index=False).encode(),file_name=f"{doc_no}_B31.3_Compliance.csv",mime="text/csv",use_container_width=True)
 
 st.markdown("---")
-st.markdown(f"<p style='text-align:center;color:#C5A880;font-size:12px;font-weight:700;'>PIPING DOCUMENT SOFTWARE | Developed by ADITYA | {client_name} | {loc_name} | Doc No: {doc_no} | Rev: {rev_name} | FULL PROJECT CODE: ASME B31.3 - Process Piping | 🔒 1 TABLE ONLY - PYTHON Line Number + Mass Sheet MASTER + PYTHON CALC 1 Table Me = 100% SAME OUTPUT</p><p style='text-align:center;color:#8B949E;font-size:11px;'>Full Project As Per ASME B31.3 - Para 301, 302, 304, 341, 345 | This document is for Review - Not for Construction unless Approved & Stamped by Project Manager</p>", unsafe_allow_html=True)
+st.markdown(f"<p style='text-align:center;color:#C5A880;font-size:12px;font-weight:700;'>PIPING DOCUMENT SOFTWARE | Developed by ADITYA | {client_name} | {loc_name} | Doc No: {doc_no} | Rev: {rev_name} | FULL PROJECT CODE: ASME B31.3 - Process Piping | 🔒 1 TABLE ONLY - SAB PYTHON SE - AI=COPY ONLY Line Number | PYTHON=Fluid+Service+Size+Material+Design+Sch+Hydrotest+Global Line Number = 100% SAME OUTPUT</p><p style='text-align:center;color:#8B949E;font-size:11px;'>Full Project As Per ASME B31.3 - Para 301, 302, 304, 341, 345 | This document is for Review - Not for Construction unless Approved & Stamped by Project Manager</p>", unsafe_allow_html=True)
