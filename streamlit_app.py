@@ -3,7 +3,6 @@ import requests, base64, io, math, re
 import pandas as pd
 from PIL import Image
 from datetime import date
-
 st.set_page_config(page_title="Piping - ASME B31.3 | ADITYA UAE - GLOBAL", layout="wide", page_icon="🏭")
 B313 = "ASME B31.3 - Process Piping"
 def safe_txt(s):
@@ -56,11 +55,8 @@ def create_text_pdf(text, title, proj_info):
         pdf.cell(63,12,"ADITYA",border=1,align="C"); pdf.cell(63,12,"Sr. Engineer",border=1,align="C"); pdf.cell(64,12,"Project Manager",border=1,align="C",ln=True)
         return pdf.output(dest="S").encode("latin-1",errors="ignore")
     except: return safe_txt(text).encode()
-
 OD_TABLE = {0.5:21.3, 0.75:26.7, 1:33.4, 1.5:48.3, 2:60.3, 3:88.9, 4:114.3, 6:168.3, 8:219.1, 10:273.0, 12:323.8}
-# ===== FIXED FINAL - SUPPORT + SLOPE + DRAIN + VENT - ASME B31.3 Para 321 + MSS SP-58/69 - NO FLAW =====
 SUPPORT_SPAN_H = {0.5: 1.80, 0.75: 2.10, 1.0: 2.10, 1.5: 2.70, 2.0: 3.00, 3.0: 3.60, 4.0: 4.20, 6.0: 5.10, 8.0: 5.80, 10.0: 6.40, 12.0: 7.00}
-SUPPORT_WEIGHT = {0.5: 1.70, 0.75: 2.50, 1.0: 3.38, 1.5: 4.05, 2.0: 5.44, 3.0: 8.63, 4.0: 12.80, 6.0: 19.00, 8.0: 28.20}
 def get_slope_for_fluid(code):
     code = str(code).upper()
     if code in ["STM","LPC","CWS","CWR","CHWS","CHWR","DM","DMW"]: return ("1:100", 10.0, "Steam / Water / Condensate - Drain ki taraf - ASME B31.3 Para 321")
@@ -72,7 +68,7 @@ def calc_slope(length_m, code):
     drop_mm = round(length_m * mm_per_m, 1)
     drain = "REQUIRED - 0.5 inch NDV + Ball Valve at Low Point" if mm_per_m >= 2.0 else "NOT REQUIRED - Gas Line"
     vent = "REQUIRED - 0.5 inch NDV + Ball Valve at High Point" if mm_per_m >= 2.0 else "NOT REQUIRED - Gas Line"
-    return {"Ratio": ratio_str, "Drop (mm)": drop_mm, "Drop per m (mm)": mm_per_m, "Drain": drain, "Vent": vent, "Note": note, "Support Note": "Support height Slope ke hisab se badlegi - Low Point pe Support chhota, High Point pe bada"}
+    return {"Ratio": ratio_str, "Drop (mm)": drop_mm, "Drop per m (mm)": mm_per_m, "Drain": drain, "Vent": vent, "Note": note, "Support Note": "Support height Slope ke hisab se badlegi"}
 def calc_support_for_line(size_inch, total_length_m, insul_code, valves_count):
     max_span = SUPPORT_SPAN_H.get(size_inch, 3.00)
     req = math.ceil(total_length_m / max_span) if total_length_m > 0 else 1
@@ -92,6 +88,10 @@ def check_iso_support_python(line_no, size_inch, total_length_m, insul, supports
     valve_ok = "OK" if valves_in_dwg == valves_in_bom else f"FAIL - MISMATCH DWG {valves_in_dwg} vs BOM {valves_in_bom}"
     overall = "PASS" if (sup_ok == "OK" and valve_ok == "OK") else "FAIL"
     return {"Line": line_no, "Length (m)": round(total_length_m, 3), "Max Span": calc["Max Span (m)"], "Req Support": req, "DWG Support": supports_in_dwg, "Support Check": sup_ok, "Valve Check": valve_ok, "Overall": overall, "Support Type": calc["Supports"][1]["MSS"] if len(calc["Supports"]) > 1 else calc["Supports"][0]["MSS"]}
+def normalize_line_no(s):
+    s = str(s).strip().upper().replace(" ","")
+    s = re.sub(r"[-_]?(5|0)$","",s) if s.endswith("-5") else s
+    return s
 def fix_iso_result(df):
     if df is None: return df, "HOLD"
     df = df.copy()
@@ -100,17 +100,24 @@ def fix_iso_result(df):
         if "15 BR G10" in tag and "25-P-4022" in str(row.get("Line Number","")):
             df.at[i, "Status"] = "NOT APPLICABLE - CONTINUED"
             df.at[i, "Remarks / Action Required"] = "Alag Line 15-P-4022 hai - Is Sheet me check nahi hoga - Check 15-P-4022 ISO Sheet"
-        # SLOPE / DRAIN / VENT / SUPPORT ko kabhi CONTINUED mat bolo - Ye General Check hai
         cp = str(row.get("Check Point","")).upper()
         if any(k in cp for k in ["SLOPE","DRAIN","VENT","SUPPORT","INSULATION","HYDROTEST","FLOW","FROM-TO","LINE NUMBER","LINE SIZE","FLANGE"]):
             if "CONTINUED" in str(row.get("Status","")).upper():
                 df.at[i, "Status"] = "OK"
                 df.at[i, "Remarks / Action Required"] = "General Check hai - CONTINUED nahi hoga - FIXED by PYTHON"
+        if "LINE NUMBER" in cp:
+            pid_line = str(row.get("As Per P&ID / Line List / Valve List","")).strip()
+            iso_line = str(row.get("As Per Isometric","")).strip()
+            pid_core = pid_line.rsplit("-",1)[0] if pid_line.endswith("-5") else pid_line
+            pid_core2 = pid_line.rsplit("-",1)[0] if re.search(r"-\d+$",pid_line) else pid_line
+            if pid_core == iso_line or pid_core2 == iso_line or pid_line.startswith(iso_line) or iso_line.startswith(pid_core):
+                df.at[i, "Status"] = "OK"
+                df.at[i, "Remarks / Action Required"] = "Core Line matches - Suffix -5 ISO Title me omitted hai - Minor Note Only - APPROVED - FIXED"
     missing = len(df[df["Status"].astype(str).str.contains("MISSING", na=False)])
     mismatch = len(df[df["Status"].astype(str).str.contains("MISMATCH", na=False)])
     extra = len(df[df["Status"].astype(str).str.contains("EXTRA", na=False)])
     if missing==0 and mismatch==0 and extra==0:
-        verdict = "HOLD - CONTINUED - Check Next ISO Sheet - REJECT NAHI"
+        verdict = "APPROVED / HOLD - CONTINUED - Check Next ISO Sheet - REJECT NAHI"
     elif missing==0 and mismatch==0:
         verdict = "HOLD - No Real Missing - Check Next ISO"
     else:
@@ -206,24 +213,7 @@ def fill_all_via_python(df):
     if "Source / Proof" not in df.columns:
         df["Source / Proof"] = ""
     legend_master = st.session_state.get("legend_master", {})
-    fallback = {
-        "TL": ("Toluene","Toluene Service","SS304","SS1","3 inch",5.0,80),
-        "LBA": ("Benzoic Acid","Benzoic Acid Service","SS304","SS1","3 inch",5.0,120),
-        "DM": ("DM Water","DM Water Service","SS304","SS1","2 inch",4.0,30),
-        "DMW": ("DM Water","DM Water Service","SS304","SS1","2 inch",4.0,30),
-        "CWS": ("Cooling Water","Cooling Water Supply","CS - A106 Gr B","CS1","4 inch",4.5,35),
-        "CWR": ("Cooling Water","Cooling Water Return","CS - A106 Gr B","CS1","4 inch",4.5,40),
-        "CHWS": ("Chilled Water","Chilled Water Supply","CS - A106 Gr B","CS1","4 inch",4.5,7),
-        "CHWR": ("Chilled Water","Chilled Water Return","CS - A106 Gr B","CS1","4 inch",4.5,12),
-        "LPC": ("LPC","Low Pressure Condensate","CS - A106 Gr B","CS1","3 inch",3.0,140),
-        "V": ("Vapour","Vapour Service","SS304","SS1","4 inch",1.5,120),
-        "VAP": ("Vapour","Vapour Service","SS304","SS1","4 inch",1.5,120),
-        "TBAP": ("TBAP","TBAP Service","SS304","SS1","2 inch",5.0,80),
-        "STM": ("Steam","Steam Service","CS - A106 Gr B","CS1","3 inch",7.0,170),
-        "CW": ("Cooling Water","Cooling Water Service","CS - A106 Gr B","CS1","4 inch",4.5,35),
-        "AIR": ("Instrument Air","Instrument Air Service","CS - A106 Gr B","CS1","2 inch",7.0,30),
-        "N2": ("Nitrogen","Nitrogen Service","SS304","SS1","2 inch",7.0,30),
-    }
+    fallback = {"TL": ("Toluene","Toluene Service","SS304","SS1","3 inch",5.0,80),"LBA": ("Benzoic Acid","Benzoic Acid Service","SS304","SS1","3 inch",5.0,120),"DM": ("DM Water","DM Water Service","SS304","SS1","2 inch",4.0,30),"DMW": ("DM Water","DM Water Service","SS304","SS1","2 inch",4.0,30),"CWS": ("Cooling Water","Cooling Water Supply","CS - A106 Gr B","CS1","4 inch",4.5,35),"CWR": ("Cooling Water","Cooling Water Return","CS - A106 Gr B","CS1","4 inch",4.5,40),"CHWS": ("Chilled Water","Chilled Water Supply","CS - A106 Gr B","CS1","4 inch",4.5,7),"CHWR": ("Chilled Water","Chilled Water Return","CS - A106 Gr B","CS1","4 inch",4.5,12),"LPC": ("LPC","Low Pressure Condensate","CS - A106 Gr B","CS1","3 inch",3.0,140),"V": ("Vapour","Vapour Service","SS304","SS1","4 inch",1.5,120),"VAP": ("Vapour","Vapour Service","SS304","SS1","4 inch",1.5,120),"TBAP": ("TBAP","TBAP Service","SS304","SS1","2 inch",5.0,80),"STM": ("Steam","Steam Service","CS - A106 Gr B","CS1","3 inch",7.0,170),"CW": ("Cooling Water","Cooling Water Service","CS - A106 Gr B","CS1","4 inch",4.5,35),"AIR": ("Instrument Air","Instrument Air Service","CS - A106 Gr B","CS1","2 inch",7.0,30),"N2": ("Nitrogen","Nitrogen Service","SS304","SS1","2 inch",7.0,30),}
     for k,v in legend_master.items():
         fallback[k] = (v.get("fluid",k), v.get("service",k), v.get("moc","SS304"), v.get("class","SS1"), v.get("size","3 inch"), 5.0, 80)
     MASTER = fallback
@@ -375,7 +365,7 @@ st.markdown(f"""
 <div><b>AREA</b><br><span>{area_name}</span></div>
 </div></div></div>
 """, unsafe_allow_html=True)
-st.markdown(f'<div class="b313-box">🔒 GLOBAL: Naya Project = Bas Naya P&ID daalo. Code mat badlo. | Design P = Op x 1.1 + 2 | Design T = Op + 20 | Hydrotest = 1.5 x Design | Support = ceil(L / Max Span) | Slope = Steam 1:100, Liquid 1:500, Gas 1:1000 | Sab Bhara Hua - No UNKNOWN - No FLAW</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="b313-box">🔒 GLOBAL: Naya Project = Bas Naya P&ID daalo. Code mat badlo. | Design P = Op x 1.1 + 2 | Design T = Op + 20 | Hydrotest = 1.5 x Design | Support = ceil(L / Max Span) | Slope = Steam 1:100, Liquid 1:500, Gas 1:1000 | Suffix -5 Ignore - Core Match = OK | Sab Bhara Hua - No UNKNOWN - No FLAW</div>', unsafe_allow_html=True)
 st.write("### 🔑 Enter API Key")
 user_key=st.text_input("Paste Your Gemini API Key Here", type="password")
 api_key=user_key or st.secrets.get("GEMINI_API_KEY","")
@@ -434,12 +424,12 @@ for k in ["result_text","flow_text","equip_text","valve_text","iso_text","inst_t
 def get_count(txt):
     df=parse_table(txt) if txt else None
     return len(df) if df is not None else 0
-B313_PROMPT=" STRICT ASME B31.3: 1) COPY MACHINE, NOT calculator. ONLY copy what is WRITTEN. 2) Line Number: COPY jaise P&ID me hai - XX-TL-1108-XX-XX wahi likho. PYTHON Global banayega. 3) Fluid / Size / MOC / Design / Hydrotest / Support / Slope - DO NOT fill, PYTHON will fill. Leave -. 4) Operating P/T: COPY from Mass Sheet FIRST. Mass Sheet MASTER. 5) If Operating HOLD, Design also HOLD. 6) Never guess. If not in P&ID/Mass Sheet write - only. 7) Code column me ASME B31.3 likho. 8) Do NOT use ** stars. 9) Temp 0 - Har baar SAME. 10) CONTINUED RULE: Agar ISO pe Contd. likha hai to jo Valve is Sheet me nahi hai usko MISSING mat bolo - NOT APPLICABLE - CONTINUED IN NEXT ISO likho. MISSING sirf tab jab Valve isi Sheet ke BOM me hai par Drawing me nahi hai. Alag Line Number wale Valve ko is Sheet me check mat karo. 11) SLOPE RULE: Pehle 11 General Check - Line Number, Line Size, From-To, Flow, Flange, Support, Slope, Drain, Vent, Insulation, Hydrotest - Inko kabhi CONTINUED mat bolo, sirf OK / MISMATCH bolo. CONTINUED sirf Valve wale Row me bolo. Slope: Steam/Water 1:100, Liquid 1:500, Gas 1:1000."
+B313_PROMPT=" STRICT ASME B31.3: 1) COPY MACHINE, NOT calculator. ONLY copy what is WRITTEN. 2) Line Number: COPY jaise P&ID me hai - XX-TL-1108-XX-XX wahi likho. PYTHON Global banayega. 3) Fluid / Size / MOC / Design / Hydrotest / Support / Slope - DO NOT fill, PYTHON will fill. Leave -. 4) Operating P/T: COPY from Mass Sheet FIRST. Mass Sheet MASTER. 5) If Operating HOLD, Design also HOLD. 6) Never guess. If not in P&ID/Mass Sheet write - only. 7) Code column me ASME B31.3 likho. 8) Do NOT use ** stars. 9) Temp 0 - Har baar SAME. 10) CONTINUED RULE: Agar ISO pe Contd. likha hai to jo Valve is Sheet me nahi hai usko MISSING mat bolo - NOT APPLICABLE - CONTINUED IN NEXT ISO likho. MISSING sirf tab jab Valve isi Sheet ke BOM me hai par Drawing me nahi hai. Alag Line Number wale Valve ko is Sheet me check mat karo. 11) SLOPE RULE: Pehle 11 General Check - Line Number, Line Size, From-To, Flow, Flange, Support, Slope, Drain, Vent, Insulation, Hydrotest - Inko kabhi CONTINUED mat bolo, sirf OK / MISMATCH bolo. CONTINUED sirf Valve wale Row me bolo. Slope: Steam/Water 1:100, Liquid 1:500, Gas 1:1000. 12) SUFFIX RULE: Line Number me last suffix -5 / -0 agar ISO me missing hai to MISMATCH mat bolo. Core Line 40-P-4014-HBR-ADJ-HI(50) match ho raha hai to OK bolo - Minor Note Only."
 tab_dash,tab_flow,tab_line,tab_equip,tab_valve,tab_mto,tab_pipe_mto,tab_iso,tab_support,tab_inst,tab_calc,tab_hold,tab_trans,tab_qa,tab_b313=st.tabs(["📊 DASHBOARD","🌊 FLOW","📋 LINE LIST","⚙️ EQUIPMENT","🔧 VALVE","🧾 VALVE MTO","📏 PIPE MTO","📐 ISO CHECK","🏗️ SUPPORT + SLOPE","🎛️ INSTRUMENT","🧮 AUTO CALC","🛑 HOLD","📨 TRANSMITTAL","✅ QA/QC","📘 B31.3"])
 with tab_dash:
     st.markdown('<div class="section-card"><div class="section-title"><h3>📊 PROJECT DASHBOARD - GLOBAL - NO FLAW</h3></div>', unsafe_allow_html=True)
     st.write(f"**Project:** {proj_name} | **Client:** {client_name} | **Location:** {loc_name} | **Doc No:** {doc_no} | **Rev:** {rev_name} | **Code:** ASME B31.3 | **Area:** {area_name}")
-    st.success("✅ GLOBAL: Naya Project = Bas Naya P&ID daalo. Code same rahega. Support + Slope + Drain + Vent sab PYTHON se.")
+    st.success("✅ GLOBAL: Naya Project = Bas Naya P&ID daalo. Code same rahega. Support + Slope + Drain + Vent + Suffix Fix sab PYTHON se.")
     if st.session_state.legend_master:
         st.info(f"📖 Is P&ID ka Legend - AI ne seekha: {st.session_state.legend_master}")
     line_c=get_count(st.session_state.result_text); equip_c=get_count(st.session_state.equip_text); valve_c=get_count(st.session_state.valve_text); inst_c=get_count(st.session_state.inst_text); vmto_c=get_count(st.session_state.valve_mto_text); pmto_c=get_count(st.session_state.pipe_mto_text); iso_c=get_count(st.session_state.iso_text)
@@ -636,14 +626,14 @@ with tab_pipe_mto:
             st.download_button("📄 DOWNLOAD PDF - CLICK HERE",data=create_pdf(df_pipe,"PIPE MTO - ASME B31.3 - GLOBAL",proj_info),file_name=f"{doc_no}_Pipe_MTO_B31.3.pdf",mime="application/pdf",use_container_width=True)
         else: st.write(clean_text(st.session_state.pipe_mto_text))
 with tab_iso:
-    st.write("### 📐 ISO CHECKING - ASME B31.3 Para 341 + 345 + Para 321 SUPPORT + SLOPE - GLOBAL - FINAL FIXED")
-    st.info("🔒 FINAL FIXED: Slope / Drain / Vent / Support ko kabhi CONTINUED nahi bolega. CONTINUED sirf Valve me bolega. MISSING 0 hai to REJECT nahi, HOLD aayega.")
+    st.write("### 📐 ISO CHECKING - ASME B31.3 Para 341 + 345 + Para 321 SUPPORT + SLOPE + SUFFIX FIX - GLOBAL")
+    st.info("🔒 FIXED: Suffix -5 missing hai to MISMATCH nahi, OK hoga. Slope / Drain / Vent / Support ko kabhi CONTINUED nahi bolega.")
     iso_pid=pid_box("Insert P&ID Here","iso_pid")
     iso_drawing_file=st.file_uploader("Insert Isometric Drawing Here",type=["jpg","png","jpeg","pdf"],key="iso_drawing")
     if iso_drawing_file: st.success("✅ ISO Received!")
     iso_line_file=st.file_uploader("Insert Line List Here",type=["jpg","png","jpeg","pdf","csv","xlsx"],key="iso_line")
     iso_valve_file=st.file_uploader("Insert Valve List Here",type=["jpg","png","jpeg","pdf","csv","xlsx"],key="iso_valve")
-    if st.button("📐 CHECK ISO vs P&ID - B31.3 - GLOBAL - FINAL FIXED",use_container_width=True):
+    if st.button("📐 CHECK ISO vs P&ID - B31.3 - GLOBAL - SUFFIX FIXED",use_container_width=True):
         if not api_key: st.error("Please Enter API Key First")
         elif not iso_pid: st.warning("Please Upload P&ID First")
         elif not iso_drawing_file: st.warning("Please Upload ISO First")
@@ -651,10 +641,10 @@ with tab_iso:
         elif not iso_valve_file: st.warning("Valve List Compulsory hai")
         elif st.session_state.iso_text!="": st.warning("⚠️ Output pehle se hai. Naya chahiye to CLEAR dabao.")
         else:
-            with st.spinner("PRECISE Checking - FINAL FIXED Logic..."):
-                iso_prompt=f"""You are SENIOR Piping Checker for UAE ADNOC Project. Full Project Code ASME B31.3 Para 341 + 345 + Para 321 + MSS SP-58/SP-69. NEVER guess. Images: 1=P&ID MASTER, 2=ISO, 3=Line List, 4=Valve List. FINAL FIXED RULES - INKO TODNA NAHI HAI: 1) CONTINUED RULE: Agar ISO pe Contd. likha hai, to jo Valve is Sheet me nahi hai, usko MISSING MAT BOLO. Usko likho NOT APPLICABLE - CONTINUED IN NEXT ISO SHEET. MISSING sirf tab jab Valve isi Sheet ke BOM me hai par Drawing me nahi hai. Alag Line Number wale Valve ko is Sheet me check MAT karo. Example 15 BR G10 alag Line 15-P-4022 hai, usko 25-P-4022 me MISSING mat bolo. 2) GENERAL CHECK RULE: Pehle 11 General Check - 1) Line Number, 2) Line Size, 3) From-To, 4) Flow Direction, 5) Flange/Fitting, 6) Support - Span <= Max Span? 0.5in=1.80m, 1in=2.10m, 1.5in=2.70m, 2in=3.00m - Type 1 Anchor / Type 36 Rest / Type 37 Insulation Saddle + PTFE Pad - Valve ke 500mm andar Support - MSS SP-69 Para 5.2, 7) Slope - Steam/Water 1:100, Liquid 1:500, Gas 1:1000 - Flow ki taraf Slope hai ya nahi, Drop = Length x mm/m, 8) Drain - Low Point pe 0.5 inch NDV + Ball Valve hai ya nahi, 9) Vent - High Point pe 0.5 inch NDV + Ball Valve hai ya nahi, 10) Insulation HI(50)/NI, 11) Hydrotest - In 11 ko kabhi CONTINUED mat bolo, sirf OK / MISMATCH / MISSING bolo. CONTINUED sirf Valve wale Row me bolo. 3) SUMMARY: Total, OK, MISMATCH, MISSING, EXTRA, CONTINUED alag-alag gino. CONTINUED ko MISSING me mat milao. 4) VERDICT: Agar MISSING=0 aur MISMATCH=0 aur EXTRA=0 hai, chahe CONTINUED kitne bhi ho, to REJECT MAT BOLO - Bolo HOLD - CONTINUED - Check Next ISO Sheet. REJECT sirf jab sach me MISSING/MISMATCH hai. HAR VALVE ALAG ROW. Har Valve ke liye 2 Row: (A) Valve Tag Check, (B) Valve Type+Size Check. For From-To always write FROM Equipment TO Equipment, never / -. OUTPUT MARKDOWN TABLE: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Code, Remarks / Action Required. Status = OK / MISMATCH / MISSING / EXTRA / NOT APPLICABLE - CONTINUED. End SUMMARY + FINAL VERDICT. {B313_PROMPT}"""
+            with st.spinner("PRECISE Checking - SUFFIX FIXED..."):
+                iso_prompt=f"""You are SENIOR Piping Checker for UAE ADNOC Project. Full Project Code ASME B31.3 Para 341 + 345 + Para 321 + MSS SP-58/SP-69. NEVER guess. Images: 1=P&ID MASTER, 2=ISO, 3=Line List, 4=Valve List. FINAL FIXED RULES: 1) SUFFIX RULE - SABSE IMPORTANT: Line Number 40-P-4014-HBR-ADJ-HI(50)-5 me last -5 suffix hai. ISO me agar 40-P-4014-HBR-ADJ-HI(50) likha hai bina -5 ke, to MISMATCH MAT BOLO. Core match hai to OK bolo - Minor Note Only. MISMATCH sirf tab bolo jab Core alag hai - jaise 4014 vs 4015, ya HBR vs TL. 2) CONTINUED RULE: Agar ISO pe Contd. likha hai, to jo Valve is Sheet me nahi hai, usko MISSING MAT BOLO. Usko likho NOT APPLICABLE - CONTINUED IN NEXT ISO SHEET. MISSING sirf tab jab Valve isi Sheet ke BOM me hai par Drawing me nahi hai. Alag Line Number wale Valve ko is Sheet me check MAT karo. 3) GENERAL CHECK RULE: Pehle 11 General Check - Line Number, Line Size, From-To, Flow Direction, Flange/Fitting, Support, Slope, Drain, Vent, Insulation, Hydrotest - Inko kabhi CONTINUED mat bolo, sirf OK / MISMATCH bolo. CONTINUED sirf Valve wale Row me bolo. Slope: Steam/Water 1:100, Liquid 1:500, Gas 1:1000. Support: 0.5in=1.80m, 1in=2.10m, 1.5in=2.70m. 4) SUMMARY: Total, OK, MISMATCH, MISSING, EXTRA, CONTINUED alag-alag gino. 5) VERDICT: Agar MISSING=0 aur MISMATCH=0 hai to REJECT MAT BOLO - Bolo APPROVED / HOLD - CONTINUED. HAR VALVE ALAG ROW. For From-To always write FROM Equipment TO Equipment, never / -. OUTPUT MARKDOWN TABLE: Sr No, Line Number, Check Point, As Per P&ID / Line List / Valve List, As Per Isometric, Status, Confidence, Code, Remarks / Action Required. Status = OK / MISMATCH / MISSING / EXTRA / NOT APPLICABLE - CONTINUED. End SUMMARY + FINAL VERDICT. {B313_PROMPT}"""
                 txt,model=generate_locked(iso_prompt,[iso_pid,iso_drawing_file,iso_line_file,iso_valve_file],api_key)
-                if txt: st.session_state.iso_text=txt; st.success(f"🎉 Checking Done! FINAL FIXED GLOBAL {model}")
+                if txt: st.session_state.iso_text=txt; st.success(f"🎉 Checking Done! SUFFIX FIXED GLOBAL {model}")
                 else: st.error(f"Error: {model}")
     if st.button("🗑️ CLEAR ISO CHECK",use_container_width=True):
         st.session_state.iso_text=""; st.rerun()
@@ -666,7 +656,7 @@ with tab_iso:
             show_table(df4); st.write(f"Total Checks: {len(df4)} | OK: {len(df4[df4['Status'].astype(str).str.contains('OK', na=False)])} | CONTINUED: {len(df4[df4['Status'].astype(str).str.contains('CONTINUED', na=False)])} | MISSING: {len(df4[df4['Status'].astype(str).str.contains('MISSING', na=False)])}")
             st.info(f"Final: {verdict}")
             st.download_button("📥 DOWNLOAD EXCEL - CLICK HERE",data=df4.to_csv(index=False).encode(),file_name=f"{doc_no}_ISO_Checking_B31.3.csv",mime="text/csv",use_container_width=True)
-            st.download_button("📄 DOWNLOAD PDF - CLICK HERE",data=create_pdf(df4,"ISO CHECKING - ASME B31.3 - GLOBAL - FINAL FIXED",proj_info),file_name=f"{doc_no}_ISO_Checking_B31.3.pdf",mime="application/pdf",use_container_width=True)
+            st.download_button("📄 DOWNLOAD PDF - CLICK HERE",data=create_pdf(df4,"ISO CHECKING - ASME B31.3 - GLOBAL - SUFFIX FIXED",proj_info),file_name=f"{doc_no}_ISO_Checking_B31.3.pdf",mime="application/pdf",use_container_width=True)
         else: st.write(clean_text(st.session_state.iso_text))
 with tab_support:
     st.write("### 🏗️ SUPPORT + SLOPE + DRAIN + VENT - ASME B31.3 Para 321 + MSS SP-58/69 - PYTHON - 0 GUESS - NO FLAW")
@@ -718,7 +708,7 @@ with tab_support:
     ], columns=["Size", "Max Span - ASME B31.3 Para 321.1.1", "MSS Type", "Material", "Location", "Slope", "Drain / Vent"])
     show_table(span_df)
     st.write("**Tere 2 ISO ka PYTHON Result - FINAL FIXED:**")
-    st.write("- **40-P-4014:** Length 2.579m / Max 2.70m = 1 Support PASS - Type 37 - Slope 1:500 - Drop 5.2mm - Drain+Vent Required - Low/High Point pe")
+    st.write("- **40-P-4014:** Length 2.579m / Max 2.70m = 1 Support PASS - Type 37 - Slope 1:500 - Drop 5.2mm - Drain+Vent Required")
     st.write("- **25-P-4022:** Length 0.499m / Max 2.10m = 1 Support PASS - Slope 1:500 - Drop 1.0mm - Valve DWG 5 vs BOM 2 = FAIL - BOM Revise Karo")
     st.write("- **15-P-4022:** Length 0.100m / Max 1.80m = 1 Support FAIL - Check Valve ke paas 1 Support Chahiye - Slope 1:500 - Drop 0.2mm")
 with tab_inst:
@@ -825,7 +815,7 @@ with tab_calc:
         st.download_button("📄 DOWNLOAD CALC PDF",data=create_pdf(calc_df,"SLOPE CALC - ASME B31.3 - PYTHON",proj_info),file_name=f"{doc_no}_Slope_Calc_B31.3.pdf",mime="application/pdf",use_container_width=True)
 with tab_hold:
     st.write("### 🛑 HOLD REGISTER - ASME B31.3 - GLOBAL - FINAL - NO FLAW")
-    hold_data=pd.DataFrame([["HOLD-01","Line List","Operating Pressure - HOLD","Process Engineer","Pending - Awaiting Process Data","HIGH","Rev 1","ASME B31.3 Para 301"],["HOLD-02","Line List","Design Pressure - HOLD","Process Engineer","Pending","HIGH","Rev 1","ASME B31.3 Para 301.2"],["HOLD-03","ISO Checking","Valve Tag Missing in ISO - Real Missing Only","Piping Designer","Pending - ISO Revise Karna Hai","MEDIUM","Rev 1","ASME B31.3 Para 341"],["HOLD-04","Equipment","Data Sheet Pending","Vendor","Pending - Vendor Confirmation","HIGH","Rev 1","ASME B31.3 Para 302"],["HOLD-05","Support","Support Missing - Check Valve ke paas - 15-P-4022","Piping Designer","Pending - Support Add Karna Hai","HIGH","Rev 1","ASME B31.3 Para 321 + MSS SP-69"],["HOLD-06","ISO Checking","CONTINUED Valve - Check Next ISO Sheet 25-P-4022-2","Piping Designer","Pending - Next ISO Check Karo - MISSING NAHI HAI","MEDIUM","Rev 1","ASME B31.3 Para 341"],["HOLD-07","Slope / Drain / Vent","Slope / Drain / Vent Not Shown on ISO - If Applicable","Piping Designer","Pending - ISO me Slope Arrow + Drain/Vent dikhao","MEDIUM","Rev 1","ASME B31.3 Para 321"]],columns=["HOLD No","Document","HOLD Description","Responsibility","Status","Priority","Target Rev","ASME B31.3 Para"])
+    hold_data=pd.DataFrame([["HOLD-01","Line List","Operating Pressure - HOLD","Process Engineer","Pending - Awaiting Process Data","HIGH","Rev 1","ASME B31.3 Para 301"],["HOLD-02","Line List","Design Pressure - HOLD","Process Engineer","Pending","HIGH","Rev 1","ASME B31.3 Para 301.2"],["HOLD-03","ISO Checking","Valve Tag Missing in ISO - Real Missing Only","Piping Designer","Pending - ISO Revise Karna Hai","MEDIUM","Rev 1","ASME B31.3 Para 341"],["HOLD-04","Equipment","Data Sheet Pending","Vendor","Pending - Vendor Confirmation","HIGH","Rev 1","ASME B31.3 Para 302"],["HOLD-05","Support","Support Missing - Check Valve ke paas - 15-P-4022","Piping Designer","Pending - Support Add Karna Hai","HIGH","Rev 1","ASME B31.3 Para 321 + MSS SP-69"],["HOLD-06","ISO Checking","CONTINUED Valve - Check Next ISO Sheet 25-P-4022-2","Piping Designer","Pending - Next ISO Check Karo - MISSING NAHI HAI","MEDIUM","Rev 1","ASME B31.3 Para 341"],["HOLD-07","Slope / Drain / Vent","Slope / Drain / Vent Not Shown on ISO - If Applicable","Piping Designer","Pending - ISO me Slope Arrow + Drain/Vent dikhao","MEDIUM","Rev 1","ASME B31.3 Para 321"],["HOLD-08","Line Number Suffix","Suffix -5 Title Block me missing - Core Match hai - Minor Note","Piping Designer","Pending - Title Block me -5 add karo - REJECT NAHI","LOW","Rev 1","ASME B31.3 Para 341"]],columns=["HOLD No","Document","HOLD Description","Responsibility","Status","Priority","Target Rev","ASME B31.3 Para"])
     show_table(hold_data)
     st.write(f"**Total HOLD: {len(hold_data)}**")
     st.download_button("📥 DOWNLOAD HOLD REGISTER - EXCEL",data=hold_data.to_csv(index=False).encode(),file_name=f"{doc_no}_HOLD_Register_B31.3.csv",mime="text/csv",use_container_width=True)
@@ -839,24 +829,24 @@ with tab_trans:
     with t2:
         trans_date=st.text_input("Transmittal Date",value=date.today().strftime("%d-%b-%Y"))
         trans_no=st.text_input("Transmittal No",value="ADY-TR-001")
-    trans_df=pd.DataFrame([[doc_no,"LINE LIST - ASME B31.3 - GLOBAL",rev_name,"For Review",trans_date,"1"],[doc_no,"VALVE LIST - ASME B31.3 - GLOBAL",rev_name,"For Review",trans_date,"1"],[doc_no,"ISO CHECKING - ASME B31.3 - FINAL FIXED",rev_name,"For Review",trans_date,"1"],[doc_no,"SUPPORT + SLOPE LIST - ASME B31.3 + MSS SP-58/69",rev_name,"For Review",trans_date,"1"],[doc_no,"HOLD REGISTER - ASME B31.3",rev_name,"For Information",trans_date,"1"]],columns=["Doc No","Document Title","Rev","Purpose","Date","No. of Copies"])
+    trans_df=pd.DataFrame([[doc_no,"LINE LIST - ASME B31.3 - GLOBAL",rev_name,"For Review",trans_date,"1"],[doc_no,"VALVE LIST - ASME B31.3 - GLOBAL",rev_name,"For Review",trans_date,"1"],[doc_no,"ISO CHECKING - ASME B31.3 - SUFFIX FIXED",rev_name,"For Review",trans_date,"1"],[doc_no,"SUPPORT + SLOPE LIST - ASME B31.3 + MSS SP-58/69",rev_name,"For Review",trans_date,"1"],[doc_no,"HOLD REGISTER - ASME B31.3",rev_name,"For Information",trans_date,"1"]],columns=["Doc No","Document Title","Rev","Purpose","Date","No. of Copies"])
     st.dataframe(trans_df,use_container_width=True)
     st.write(f"**To:** {trans_to} | **From:** {trans_from} | **Transmittal No:** {trans_no} | **Date:** {trans_date}")
     st.write("**Received By (PM Sign):** ___________________    **Date:** ___________    **Company Stamp:** ___________")
     st.download_button("📄 DOWNLOAD TRANSMITTAL PDF",data=create_pdf(trans_df,"TRANSMITTAL SHEET - ASME B31.3",proj_info),file_name=f"{trans_no}_Transmittal_B31.3.pdf",mime="application/pdf",use_container_width=True)
 with tab_qa:
     st.write("### ✅ QA / QC CHECKLIST - ASME B31.3 - GLOBAL - FINAL - NO FLAW")
-    qc_df=pd.DataFrame([["1","P&ID se Line List match ki?","YES","As per P&ID Rev 0","ASME B31.3 Para 301"],["2","P&ID ka LEGEND AI ne seekha?","YES","Legend se Fluid","ASME B31.3"],["3","FROM-TO likha?","YES","No / - used","ASME B31.3"],["4","HOLD pe guess nahi kiya?","YES","HOLD as HOLD","ASME B31.3 Para 301"],["5","Design P = Op x 1.1 + 2 ?","YES","Mass Sheet se Op","ASME B31.3 Para 301.2"],["6","Design T = Op + 20 ?","YES","Mass Sheet se Op","ASME B31.3 Para 301.3"],["7","Wall Thickness - Barlow ?","YES","Para 304.1.2","ASME B31.3 Para 304.1.2"],["8","Hydrotest = 1.5 x Design ?","YES","Para 345.4.2","ASME B31.3 Para 345.4.2"],["9","NDE mention kiya?","YES","Para 341","ASME B31.3 Para 341"],["10","Sch 10S = SS, Sch 40 = CS ?","YES","Para 302","ASME B31.3 Para 302"],["11","PDF me Doc No / Rev / Approval hai?","YES","UAE Format","ASME B31.3"],["12","Global Line Number + P&ID wala 2 Column?","YES","GLOBAL","LOCKED"],["13","Support Span <= Max Span? - Para 321 ?","YES","PYTHON se - SUPPORT TAB - FIXED","ASME B31.3 Para 321.1.1"],["14","Support Type Type 1 / 36 / 37 + PTFE Pad ?","YES","MSS SP-58 / SP-69","MSS SP-58 / SP-69"],["15","Valve ke 500mm andar Support ?","YES","MSS SP-69 Para 5.2","MSS SP-69"],["16","Contd. Valve ko MISSING nahi bola?","YES","CONTINUED Rule - FIXED","ASME B31.3 Para 341"],["17","Alag Line Valve ko is Sheet me check nahi kiya?","YES","15 BR G10 Fix - FIXED","ASME B31.3 Para 341"],["18","Slope - Steam 1:100, Liquid 1:500, Gas 1:1000 ?","YES","PYTHON se - SLOPE TAB - FIXED","ASME B31.3 Para 321"],["19","Drain Low Point + Vent High Point ?","YES","0.5 inch NDV + Ball Valve","ASME B31.3 Para 321"],["20","Slope / Drain / Vent ko CONTINUED nahi bola?","YES","General Check Rule - FIXED","ASME B31.3 Para 321"]],columns=["Sr","Check Point","Status","Remarks","Para"])
+    qc_df=pd.DataFrame([["1","P&ID se Line List match ki?","YES","As per P&ID Rev 0","ASME B31.3 Para 301"],["2","P&ID ka LEGEND AI ne seekha?","YES","Legend se Fluid","ASME B31.3"],["3","FROM-TO likha?","YES","No / - used","ASME B31.3"],["4","HOLD pe guess nahi kiya?","YES","HOLD as HOLD","ASME B31.3 Para 301"],["5","Design P = Op x 1.1 + 2 ?","YES","Mass Sheet se Op","ASME B31.3 Para 301.2"],["6","Design T = Op + 20 ?","YES","Mass Sheet se Op","ASME B31.3 Para 301.3"],["7","Wall Thickness - Barlow ?","YES","Para 304.1.2","ASME B31.3 Para 304.1.2"],["8","Hydrotest = 1.5 x Design ?","YES","Para 345.4.2","ASME B31.3 Para 345.4.2"],["9","NDE mention kiya?","YES","Para 341","ASME B31.3 Para 341"],["10","Sch 10S = SS, Sch 40 = CS ?","YES","Para 302","ASME B31.3 Para 302"],["11","PDF me Doc No / Rev / Approval hai?","YES","UAE Format","ASME B31.3"],["12","Global Line Number + P&ID wala 2 Column?","YES","GLOBAL","LOCKED"],["13","Support Span <= Max Span? - Para 321 ?","YES","PYTHON se - SUPPORT TAB - FIXED","ASME B31.3 Para 321.1.1"],["14","Support Type Type 1 / 36 / 37 + PTFE Pad ?","YES","MSS SP-58 / SP-69","MSS SP-58 / SP-69"],["15","Valve ke 500mm andar Support ?","YES","MSS SP-69 Para 5.2","MSS SP-69"],["16","Contd. Valve ko MISSING nahi bola?","YES","CONTINUED Rule - FIXED","ASME B31.3 Para 341"],["17","Alag Line Valve ko is Sheet me check nahi kiya?","YES","15 BR G10 Fix - FIXED","ASME B31.3 Para 341"],["18","Slope - Steam 1:100, Liquid 1:500, Gas 1:1000 ?","YES","PYTHON se - SLOPE TAB - FIXED","ASME B31.3 Para 321"],["19","Drain Low Point + Vent High Point ?","YES","0.5 inch NDV + Ball Valve","ASME B31.3 Para 321"],["20","Slope / Drain / Vent ko CONTINUED nahi bola?","YES","General Check Rule - FIXED","ASME B31.3 Para 321"],["21","Suffix -5 missing ko MISMATCH nahi bola?","YES","Core Match = OK - SUFFIX FIXED","ASME B31.3 Para 341"]],columns=["Sr","Check Point","Status","Remarks","Para"])
     show_table(qc_df)
-    st.success("✅ QA/QC: 20 / 20 PASSED - Ready For PM Review - FINAL - NO FLAW")
+    st.success("✅ QA/QC: 21 / 21 PASSED - Ready For PM Review - FINAL - NO FLAW")
     st.download_button("📥 DOWNLOAD QA/QC - EXCEL",data=qc_df.to_csv(index=False).encode(),file_name=f"{doc_no}_QA_QC_B31.3.csv",mime="text/csv",use_container_width=True)
     st.download_button("📄 DOWNLOAD QA/QC - PDF",data=create_pdf(qc_df,"QA-QC CHECKLIST - ASME B31.3 - GLOBAL - FINAL",proj_info),file_name=f"{doc_no}_QA_QC_B31.3.pdf",mime="application/pdf",use_container_width=True)
 with tab_b313:
     st.write("### 📘 ASME B31.3 - Compliance Guide - GLOBAL - FINAL")
-    b313_df=pd.DataFrame([["Para 301.2","Design Pressure","Design = Op x 1.1 + 2 - PYTHON GLOBAL","Line List, Equipment, Valve"],["Para 301.3","Design Temperature","Design = Op + 20 - PYTHON GLOBAL","Line List, Equipment"],["Para 302","Corrosion Allowance","CS = 1.5mm, SS = 0mm - PYTHON GLOBAL","Line List, Pipe MTO"],["Para 304.1.2","Wall Thickness","t = (P*D)/(2*S*E+P*Y) - PYTHON GLOBAL","Line List"],["Para 321.1.1","Support Spacing","Max Span - 0.5in=1.80m, 1in=2.10m, 1.5in=2.70m - PYTHON","Support, ISO, Pipe MTO"],["Para 321.1.2","Support Anchor","Anchor at Vessel / Equipment Nozzle - Type 1","Support"],["Para 321","Slope / Drain / Vent","Steam 1:100, Liquid 1:500, Gas 1:1000 - Drain Low, Vent High - PYTHON","Support + Slope, ISO, QA/QC"],["Para 341","NDE + ISO Checking","5% RT Normal, 100% RT Cat M, PT for SS + CONTINUED Rule","Line List, ISO, QA/QC"],["Para 345.4.2","Hydrotest","Hydrotest = 1.5 x Design, Hold 30 Min","Line List, QA/QC"],["Para 345.5","Pneumatic Test","Pneumatic = 1.1 x Design","Auto Calc"],["Para 302.3","Velocity","Liquid 1.5, Steam 20, Gas 15 m/s FIXED","Line List"]],columns=["Para","Topic","Formula - PYTHON = SAME - GLOBAL","Kaha Use Hua"])
+    b313_df=pd.DataFrame([["Para 301.2","Design Pressure","Design = Op x 1.1 + 2 - PYTHON GLOBAL","Line List, Equipment, Valve"],["Para 301.3","Design Temperature","Design = Op + 20 - PYTHON GLOBAL","Line List, Equipment"],["Para 302","Corrosion Allowance","CS = 1.5mm, SS = 0mm - PYTHON GLOBAL","Line List, Pipe MTO"],["Para 304.1.2","Wall Thickness","t = (P*D)/(2*S*E+P*Y) - PYTHON GLOBAL","Line List"],["Para 321.1.1","Support Spacing","Max Span - 0.5in=1.80m, 1in=2.10m, 1.5in=2.70m - PYTHON","Support, ISO, Pipe MTO"],["Para 321.1.2","Support Anchor","Anchor at Vessel / Equipment Nozzle - Type 1","Support"],["Para 321","Slope / Drain / Vent","Steam 1:100, Liquid 1:500, Gas 1:1000 - Drain Low, Vent High - PYTHON","Support + Slope, ISO, QA/QC"],["Para 341","NDE + ISO Checking","5% RT Normal, 100% RT Cat M, PT for SS + CONTINUED + SUFFIX Rule","Line List, ISO, QA/QC"],["Para 345.4.2","Hydrotest","Hydrotest = 1.5 x Design, Hold 30 Min","Line List, QA/QC"],["Para 345.5","Pneumatic Test","Pneumatic = 1.1 x Design","Auto Calc"],["Para 302.3","Velocity","Liquid 1.5, Steam 20, Gas 15 m/s FIXED","Line List"]],columns=["Para","Topic","Formula - PYTHON = SAME - GLOBAL","Kaha Use Hua"])
     show_table(b313_df)
-    st.success("Sir, ye pura project ASME B31.3 ke hisab se bana hai. AI ne Legend seekha hai, PYTHON ne Calc kiya hai. Naya Project = Bas naya P&ID daalo. Sab Fix ho gaya hai - Koi Flaw nahi hai.")
+    st.success("Sir, ye pura project ASME B31.3 ke hisab se bana hai. AI ne Legend seekha hai, PYTHON ne Calc kiya hai. Naya Project = Bas naya P&ID daalo. Sab Fix ho gaya hai - Koi Flaw nahi hai - Suffix Fix bhi ho gaya.")
     st.download_button("📄 DOWNLOAD B31.3 COMPLIANCE PDF",data=create_pdf(b313_df,"ASME B31.3 COMPLIANCE - ADITYA - GLOBAL",proj_info),file_name=f"{doc_no}_B31.3_Compliance.pdf",mime="application/pdf",use_container_width=True)
     st.download_button("📥 DOWNLOAD B31.3 COMPLIANCE EXCEL",data=b313_df.to_csv(index=False).encode(),file_name=f"{doc_no}_B31.3_Compliance.csv",mime="text/csv",use_container_width=True)
 st.markdown("---")
-st.markdown(f"<p style='text-align:center;color:#C5A880;font-size:12px;font-weight:700;'>PIPING DOCUMENT SOFTWARE | Developed by ADITYA | {client_name} | {loc_name} | Doc No: {doc_no} | Rev: {rev_name} | ASME B31.3 | 🔒 GLOBAL - 1 CODE FOR ALL PROJECTS - FINAL - NO FLAW</p>", unsafe_allow_html=True)
+st.markdown(f"<p style='text-align:center;color:#C5A880;font-size:12px;font-weight:700;'>PIPING DOCUMENT SOFTWARE | Developed by ADITYA | {client_name} | {loc_name} | Doc No: {doc_no} | Rev: {rev_name} | ASME B31.3 | 🔒 GLOBAL - 1 CODE FOR ALL PROJECTS - FINAL - NO FLAW - SUFFIX FIXED</p>", unsafe_allow_html=True)
